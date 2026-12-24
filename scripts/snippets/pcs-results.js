@@ -1,4 +1,9 @@
-// scripts/snippets/pcs-results.js (v7.5)
+// scripts/snippets/pcs-results.js (v7.6)
+// v7.6: samme adfærd som v7.5. Selve fangsten ligger nu i funktionen capture()
+// mellem markørerne >>> CAPTURE / <<< CAPTURE, så PCS-bogmærket
+// (scripts/snippets/bookmarklet-pcs-result.js, bygget af
+// scripts/buildBookmarklets.ts) genbruger PRÆCIS den samme kode og sender
+// resultatet i stedet for at kopiere det.
 // v7.5 (E17-fix): -gc-siden kan have FLERE store tabeller (også etaperesultatet);
 // v7.4's "første store tabel" greb etaperesultatet på E17 (Philipsen-ledt).
 // Nu vælges den første tabel hvis top-3 AFVIGER fra etaperesultatet (= ægte GC),
@@ -21,6 +26,8 @@
   // er navnet væk (v7-bug: "copy is not defined"). Fang referencen NU; selve
   // funktionsobjektet virker stadig efter await. Clipboard-API som fallback.
   const copyFn = typeof copy === 'function' ? copy : null;
+  // >>> CAPTURE (genbruges uændret af bogmærket — ret kun her)
+  const capture = async () => {
   const src = location.pathname + location.search;
   const m = src.match(/race(?:\.php)?\/([^/?&]+)\/(\d{4})\/(?:stage-(\d+)|(prologue))/)
          || src.match(/id1=([^&]+)&id2=(\d{4})&id3=stage-(\d+)/);
@@ -38,7 +45,7 @@
       head: ((t.querySelector('thead') || {}).innerText || '').replace(/\s+/g, ' ').trim(),
     }))
     .filter((x) => x.n > 0);
-  if (!all.length) { console.warn('Ingen resultattabel fundet — kopiér denne besked til Claude.'); return; }
+  if (!all.length) { console.warn('Ingen resultattabel fundet — kopiér denne besked til Claude.'); return null; }
   const maxN = Math.max(...all.map((x) => x.n));
   const big = all.filter((x) => x.n >= Math.min(20, maxN) && x.n >= maxN * 0.5);
   const isStanding = (x) => /\bPrev\b/i.test(x.head);
@@ -136,6 +143,12 @@
     sourceUrl: location.href,
     capturedAt: new Date().toISOString(),
   };
+  return { out, results, race, stageNo, rankSource, tableNote, gc, gcSource, profileScore, profileScoreFinal, verticalM };
+  };
+  // <<< CAPTURE
+  const cap = await capture();
+  if (!cap) return;
+  const { out, results, race, stageNo, rankSource, tableNote, gc, gcSource, profileScore, profileScoreFinal, verticalM } = cap;
   const json = JSON.stringify(out, null, 2);
   let copied = 'kopieret til udklipsholder ✓';
   if (copyFn) copyFn(json);

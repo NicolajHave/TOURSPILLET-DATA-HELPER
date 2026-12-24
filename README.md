@@ -78,6 +78,81 @@ npm run golden:capture        # (gen)optag gyldent facit — kun bevidst, efter 
   nye uploads ændrer tallene, så kør `golden:check` før og efter en
   omstrukturering mod samme data.
 
+### Fladens to tilstande (morgen og aften)
+Siden vælger selv visning ved åbning; omskifteren øverst (Morgen/Aften) overstyrer.
+- **Aften** vises, når den seneste gemte beslutning (højeste etape i loggen) har
+  facit (etaperesultat og/eller priser efter etapen) og aftenen endnu ikke er
+  afsluttet med «Gem og eksportér». Kortet «Etape X lukket» viser kaptajnens
+  placering og gevinst, holdets samlede gevinst, beslutningen mod modellen og
+  mod feltet, og felter til egen placering og samlede værdi (gemmes på
+  log-posten som `myRank`/`myValue`; `eveningSavedAt` markerer afsluttet aften).
+  Ukendt prisændring vises som «ukendt», og facit over flere etaper markeres.
+- **Morgen** ellers: kortet «Dagens svar» med etape, anbefalet kaptajn,
+  varians-alternativ, bedste skifte (eller «Behold holdet») og «Gem beslutning».
+  Snapshot, etapetype, finale, prisloft og trøjer ligger under «Avanceret»;
+  log, eksport og import under «Log og eksport».
+- Holdet vælges i ét søgefelt (gemmes i `myTeamPicks` som før). Tal ændres
+  ikke af visningen: `npm run golden:check` beviser det.
+
+## Aftenen på to klik
+Efter etapen: tryk først på bogmærket **PCS-etaperesultat** på etapens side på
+procyclingstats.com, og så på **Holdet-priser** på holdet.dk. Hvert klik åbner
+værktøjets indsend-side i en ny fane med en kvittering — **grøn** (gemt, eller
+allerede gemt, og buildet stopper ikke), **gul** (fx "holdet har ikke opdateret
+priserne endnu", eller et spørgsmål om etapenummeret) eller **rød** (afvist,
+med grunden; intet gemt). Det gemte ligger i GitHub, og værktøjet er
+opdateret ca. 2 minutter efter.
+
+- **Etapenummeret** for holdet-priserne regnes ud fra det nyeste gemte
+  etaperesultat — derfor PCS først. Kan det ikke afgøres sikkert (fx anden
+  holdet-indsendelse samme aften), spørger kvitteringen: "ny udgave af etape N
+  eller efter etape N+1?". Det kan også rettes i kvitteringen bagefter.
+- **Bogmærkerne** laves på `/indsend.html`: skriv koden, tryk Gem, og træk de
+  tre knapper op i bogmærkelinjen. Bogmærkerne indeholder **ikke** koden, så de
+  skal ikke laves om, hvis koden skiftes (kun hvis du skifter holdet-spil).
+- **Sådan sendes data:** bogmærket åbner indsend-siden og afleverer dataene
+  direkte til den. Indsend-siden sender dem med koden fra din browser. Koden
+  kommer aldrig ind på holdet.dk eller procyclingstats.com.
+- **Nødvej:** tillader siden ikke direkte aflevering, kopierer bogmærket
+  dataene (uden koden), og indsend-fanen viser "Indsæt her". Indsæt og tryk Send.
+- **PCS-ryttertyper** bruges kun før et nyt løb (på startlisten; ca. 1 rytter
+  pr. sekund, sendes i portioner). Hentetidspunktet gemmes pr. rytter, så
+  backtesten kan se, om en ryttertype er hentet efter en etape.
+- Teknik: `api/ingest.ts` (Vercel Function, kun JSON) → `src/ingest/`
+  (validering med de samme regler som `npm run validate`, kørt på løbets
+  fremtidige filer før commit; ét commit pr. indsendelse via GitHub's API).
+  Løb og holdet-spil står i `config/races.json` (`firstStage: 0` for løb med
+  prolog). Bogmærkerne bygges med `npm run build:bookmarklets` (→
+  `public/bookmarklets.js`) fra `scripts/snippets/bookmarklet-*.js`, der
+  genbruger fangsten i `pcs-results.js`/`pcs-rider.js`. `npm run e2e:evening`
+  kører en hel aften i headless Chromium mod falske sider og GitHub i
+  hukommelsen.
+- **Natlig kontrol** (`.github/workflows/nightly.yml`): hver morgen kl. 05:17
+  UTC kører `npm run validate -- --nightly`. Mangler en kørt etape (og står den
+  ikke i `KNOWN_GAPS`), fejler kørslen, og GitHub sender dig en mail.
+
+### Én gang i Vercel (ejeren)
+1. **Lav en tilfældig kode på mindst 32 tegn** (kortere afvises):
+   `openssl rand -hex 32`
+2. **Lav en GitHub-nøgle med mindst mulige rettigheder:** GitHub → Settings →
+   Developer settings → Personal access tokens → **Fine-grained tokens** →
+   Generate new token. *Repository access:* **Only select repositories** → kun
+   dette repo. *Permissions → Repository permissions:* **Contents: Read and
+   write** (Metadata: Read-only kommer automatisk) — intet andet. Sæt en
+   udløbsdato, og skriv den i kalenderen.
+3. **Vercel → projektet → Settings → Environment Variables** (Production):
+   - `TOURSPILLET_SECRET` = koden fra trin 1
+   - `GITHUB_TOKEN` = nøglen fra trin 2
+
+   Repoet findes selv via Vercels Git-kobling; ellers sæt også `GITHUB_REPO`
+   (`ejer/repo`). Grenen er `main` (ændres med `GITHUB_BRANCH`).
+4. **Redeploy** (Deployments → ⋯ → Redeploy), åbn `/indsend.html`: statuslinjen
+   skal sige "Indsendelse er klar ✓". Skriv koden, tryk Gem, og træk
+   bogmærkerne op.
+
+Koden står kun i Vercel og i din browser (indsend-siden) — aldrig i repoet,
+i bogmærkerne eller på andre sider.
+
 ## Database
 Schema `tourspillet` i Supabase-projektet loge19 (`aypygqcwycpufpwqtxnl`).
 11 tabeller: teams, riders, games, game_players, rounds, snapshots, my_squad,
@@ -91,3 +166,54 @@ races, race_stages, results, rider_links.
 - [ ] Slice 4: backtest-motor TdF 2025
 - [ ] Slice 2+3: schedule/deadlines + daglig import-side
 - [ ] Tour-gameId korrektion ved spilåbning
+
+## Loggen på alle enheder
+Beslutningsloggen, dit hold og dine indstillinger ligger som udgangspunkt kun i
+browserens localStorage. Ryddes browserdata, eller skifter du mellem telefon og
+computer, er loggen væk eller forskellig. Derfor kan den også gemmes i
+Supabase — og er så den samme overalt. Siden virker stadig uden net og uden
+opsætning: localStorage er altid den primære kilde, synk sker i baggrunden.
+
+- `api/log.ts` (Vercel Function, `GET`/`PUT`) — logik i `src/logstore/` bag en lille
+  lager-grænseflade (hukommelse til test, Supabase i drift).
+- `supabase/migrations/0002_app_state.sql` — tabellerne `tourspillet.app_state`
+  (ét dokument pr. nøgle) og `app_state_history` (de seneste 50 versioner) med row
+  level security slået til og **ingen policies**: kun serveren (service-rollen) kan
+  læse og skrive. Browseren taler aldrig direkte med databasen.
+- `public/logsync.js` — klienten (`window.LogSync`); integrationsvejledning og API
+  står øverst i filen.
+- Test: `npm test` (flet, endpoint, tilfældighedstest med tre enheder og rigtige
+  browsere i headless Chromium).
+
+Sådan undgås tab:
+- Hver logpost får et fast id (feltet `_sid`, som siden ignorerer), så en rettelse af
+  fx kaptajnen er en rettelse — ikke "slet + ny".
+- Enheden sender kun det, den selv har ændret siden sidste synk, felt for felt.
+  Serveren fletter: har to enheder ændret hver sit felt i samme post, bevares
+  begge. Kun hvis det SAMME felt er ændret begge steder, vinder den nyeste — og den
+  anden værdi gemmes i dokumentets `conflicts`.
+- Det, du gemmer, mens en synk er i gang, lægges oven på svaret og sendes bagefter.
+- En slettet post kommer ikke tilbage fra en gammel enhed, men er den rettet efter
+  sletningen, lever den igen. Serveren godtager ingen tidsstempler efter sit eget ur.
+- Første synk på en enhed (eller efter ryddet browser) udfylder kun det, serveren
+  ikke har; ved uenighed vinder serverens værdi, enhedens gemmes i `logsyncBackup`.
+- **Rul tilbage:** `GET /api/log?history=1` viser de seneste 50 versioner;
+  `PUT /api/log` med `{"restoreVersion": N}` gør version N til den nyeste (begge med
+  koden som `Authorization: Bearer …`).
+
+**Det skal du selv gøre** (intet af det er gjort eller kørt for dig):
+1. Gennemgå og kør migrationen `supabase/migrations/0002_app_state.sql` på projektet
+   (SQL-editoren eller `supabase db push`). Den opretter to tabeller og funktionen
+   `tourspillet.app_state_put` og kan køres igen uden skade. Tjek at schemaet `tourspillet` er
+   under *Project Settings → Data API → Exposed schemas*.
+2. I Vercel (Project Settings → Environment Variables) tilføj
+   `SUPABASE_URL` og `SUPABASE_SERVICE_ROLE_KEY` (service-rollens nøgle — aldrig i
+   browseren, aldrig i repoet) og `TOURSPILLET_SECRET` (en lang tilfældig kode).
+   Genudrul bagefter.
+3. `TOURSPILLET_SECRET` er den samme kode, som indsendelses-endpointet
+   (`api/ingest.ts`) bruger; del den, opret den ikke to gange. Indtil den er sat,
+   svarer `/api/log` 503 med en liste over det, der mangler, og siden bruger kun localStorage.
+4. På hver enhed: gem koden i browseren under localStorage-nøglen
+   `tourspilletSecret` (sættes under «Indsend data» — ikke i `index.html`). Uden den er
+   synk slået fra, og statuslinjen siger «Kun gemt i denne browser · slå synk til under «Indsend data»».
+5. `index.html` skal kobles på `LogSync` (tre linjer, se toppen af `public/logsync.js`).

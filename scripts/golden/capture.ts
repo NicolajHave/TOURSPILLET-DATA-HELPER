@@ -5,12 +5,16 @@
 //
 // Dækker:
 //   - kandidat-tabellen for ALLE 21 TdF-etaper med rutens profil (alle ryttere
-//     i fuld præcision fra window._field + top-50-tabellens HTML, kaptajnlinje,
+//     i fuld præcision fra window._field + top-50-tabellens HTML, «Dagens svar»,
 //     advarsler, udsyn og window._decision)
 //   - transfer-evaluator, hold-rådgiver ("Find bedste skifter") og turnerings-
 //     tjek for et FAST hold på 8 på fire etaper af forskellig type
 //   - beslutningslog → auto-evaluering ved reload (stageEvalCore + facitCore),
-//     manuel etape-evaluering og facit (evalValue)
+//     manuel etape-evaluering og facit (evalValue) + aftenkortet «Etape X lukket»
+//
+// Siden har to visninger (morgen/aften) og foldede «Avanceret»-sektioner; scriptet
+// vælger visning med #mode-morning/#mode-evening og folder alle <details> ud,
+// så de faste id'er kan betjenes. Holdet vælges via søgefeltet (#teamsearch).
 //
 // Forudsætning: `npm run build:web` (siden læser public/data/*.json + engine.js).
 //
@@ -71,7 +75,13 @@ async function capture(): Promise<any> {
     await page.waitForFunction(() => (document.getElementById('snap') as HTMLTextAreaElement).value.trim().length > 0
       && document.querySelectorAll('#stagepick option').length > 5, null, { timeout: 30000 });
   };
+  // vælg visning (klik på omskifteren) og fold alle sektioner ud
+  const prep = async (mode: 'morning' | 'evening') => {
+    await page.click(`#mode-${mode}`);
+    await page.evaluate(() => document.querySelectorAll('details').forEach((d) => { (d as HTMLDetailsElement).open = true; }));
+  };
   await ready();
+  await prep('morning');
   const out: any = { meta: await page.$eval('#meta', (e: Element) => e.textContent), stages: {}, advisor: {}, log: {} };
 
   const html = (sel: string) => page.$eval(sel, (e: Element) => e.innerHTML);
@@ -89,7 +99,7 @@ async function capture(): Promise<any> {
       rows: await page.evaluate((F: string[]) => (window as any)._field.map((r: any) => Object.fromEntries(F.map((k) => [k, r[k] === undefined ? '__undef' : r[k]]))), ROW_FIELDS),
       decision: await page.evaluate(() => (window as any)._decision),
       table: await html('#tbl tbody'),
-      capline: await html('#capline'),
+      today: await html('#today'),
       breakwarn: await html('#breakwarn'),
       exline: await text('#exline'),
       status: await text('#status'),
@@ -99,8 +109,13 @@ async function capture(): Promise<any> {
     console.log(`E${N} ${rec.profile} kaptajn=${rec.decision.modelCaptain} (${rec.rows.length} ryttere)`);
   }
 
-  // fast hold i trin 4-dropdowns + bank + kaptajn
-  for (let i = 0; i < 8; i++) await page.selectOption(`#t${i + 1}`, TEAM[i]);
+  // fast hold via søgefeltet (skriv navn → Enter) + bank + kaptajn
+  for (const name of TEAM) {
+    await page.fill('#teamsearch', name);
+    await page.press('#teamsearch', 'Enter');
+  }
+  const picked = await page.evaluate(() => JSON.parse(localStorage.getItem('myTeamPicks') || '[]'));
+  if (JSON.stringify(picked) !== JSON.stringify(TEAM)) throw new Error('holdet blev ikke valgt korrekt: ' + JSON.stringify(picked));
   await page.fill('#advbank', BANK);
   for (const N of ADVISOR_STAGES) {
     await selectStage(N);
@@ -130,6 +145,7 @@ async function capture(): Promise<any> {
   await selectStage(LOG_STAGE);
   await page.selectOption('#mycaptain', MY_CAPTAIN);
   await page.click('#savelog');
+  await prep('evening');
   const stageJson = readFileSync(join(ROOT, `fixtures/pcs/tour-de-france-2026-stage-${LOG_STAGE}.json`), 'utf8');
   await page.fill('#stageresult', stageJson);
   await page.click('#evalstage');
@@ -143,6 +159,8 @@ async function capture(): Promise<any> {
     L.push(fresh); localStorage.setItem('paperTrades', JSON.stringify(L));
   });
   await ready();
+  out.log.mode = await page.evaluate(() => (document.getElementById('view-evening') as HTMLElement).hidden ? 'morning' : 'evening');
+  out.log.evening = { title: await text('#closed-h'), html: stripDates(await html('#closed')) };
   out.log.banner = await html('#autoevalbanner');
   out.log.table = stripDates(await html('#logtbl tbody'));
   out.log.paperTrades = await page.evaluate(() => {

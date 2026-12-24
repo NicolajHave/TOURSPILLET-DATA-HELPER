@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<title>Indsend aftenens data — Tourspillet</title>
+<style>
+  :root{--ink:#1b1b1b;--mut:#555;--line:#ddd;--ok:#0f7b3e;--warn:#a86b00;--bad:#b3261e}
+  body{margin:0;font:17px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:#f6f6f4}
+  main{max-width:720px;margin:0 auto;padding:16px 18px 60px}
+  h1{font-size:24px;margin:8px 0 4px} h2{font-size:19px;margin:28px 0 8px}
+  p{margin:0 0 10px} .mut{color:var(--mut);font-size:15px}
+  #status{padding:10px 12px;border-radius:10px;background:#eee;font-weight:600}
+  #status.ok{background:#e3f3e8;color:var(--ok)} #status.bad{background:#fbe7e5;color:var(--bad)}
+  label{display:block;font-weight:600;margin:10px 0 4px}
+  input,select,textarea{font:inherit;padding:10px;border:1px solid #bbb;border-radius:8px;box-sizing:border-box;width:100%;background:#fff}
+  textarea{min-height:140px;font:13px/1.35 ui-monospace,monospace}
+  button{font:inherit;font-weight:600;padding:11px 16px;border-radius:10px;border:0;background:var(--ink);color:#fff;cursor:pointer;margin:4px 6px 4px 0}
+  button.ghost{background:#fff;color:var(--ink);border:1px solid #bbb} button.danger{background:var(--bad)}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap} .row input{flex:1;min-width:160px}
+  .bm{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line)}
+  .bm a{display:inline-block;padding:10px 14px;border-radius:10px;background:#1f4f8a;color:#fff;font-weight:700;text-decoration:none;cursor:grab}
+  .bm .what{flex:1;min-width:200px;font-size:15px;color:var(--mut)}
+  ol{padding-left:22px;margin:6px 0 10px} li{margin:3px 0}
+  #wait{padding:14px 16px;border-radius:12px;background:#e8eef7;font-weight:600}
+  .kv{border-radius:14px;overflow:hidden;background:#fff;margin:12px 0;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+  .kv .banner{color:#fff;padding:20px 18px} .kv .banner .icon{font-size:44px;line-height:1;font-weight:700}
+  .kv .banner h2{margin:6px 0 0;font-size:23px;line-height:1.25}
+  .kv.green .banner{background:var(--ok)} .kv.yellow .banner{background:var(--warn)} .kv.red .banner{background:var(--bad)}
+  .kv .body{padding:14px 18px} .kv .fix input{width:5em;flex:none}
+  .kv details{font-size:14px;color:#444} .kv code{word-break:break-all}
+  #pasteMsg{margin-top:8px;font-weight:600}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Indsend aftenens data</h1>
+<p id="status">Tjekker om indsendelse er sat op…</p>
+<p id="wait" hidden></p>
+<div id="kvs"></div>
+<p class="mut"><a href="/">Til værktøjet</a></p>
+
+<section id="paste-sec">
+<h2 id="indsaet">Indsæt her</h2>
+<p class="mut" id="pasteHelp">Nødvej: kunne et bogmærke ikke aflevere direkte, har det kopieret dataene. Indsæt dem her og send. (Rå JSON fra holdet eller PCS virker også.)</p>
+<textarea id="paste" spellcheck="false" placeholder="Indsæt her (Ctrl/Cmd+V)"></textarea>
+<div class="row" style="margin-top:8px"><button id="send" type="button">Send</button><button id="pasteBtn" type="button" class="ghost">Indsæt fra udklipsholder</button></div>
+<p id="pasteMsg"></p>
+</section>
+
+<h2>Din kode</h2>
+<p class="mut">Koden gemmes kun i denne browser og sendes kun til denne sides egen server (/api/ingest). Den står ikke i bogmærkerne.</p>
+<div class="row">
+  <input id="secret" type="password" autocomplete="off" spellcheck="false" placeholder="Koden fra Vercel (TOURSPILLET_SECRET)">
+  <button id="save" type="button">Gem</button>
+  <button id="show" type="button" class="ghost">Vis</button>
+</div>
+<p class="mut" id="secretMsg"></p>
+
+<h2>Bogmærkerne</h2>
+<label for="game">Holdet-spil</label>
+<select id="game"></select>
+<ol>
+  <li>Træk de tre blå knapper op i bogmærkelinjen (på mobil: tryk "Kopiér" og lav et bogmærke med teksten som adresse). Det skal kun gøres én gang — også hvis koden skiftes.</li>
+  <li>Om aftenen: først "PCS-etaperesultat" på etapens side, så "Holdet-priser" på holdet.dk.</li>
+  <li>Hvert klik åbner denne side i en ny fane med en kvittering: grøn, gul eller rød.</li>
+</ol>
+<div id="bms">
+  <div class="bm"><a id="bm-pcsResult" href="#">PCS-etaperesultat</a><span class="what">På procyclingstats.com, etapens resultatside (…/stage-12).</span><button type="button" class="ghost" data-copy="bm-pcsResult">Kopiér</button></div>
+  <div class="bm"><a id="bm-holdet" href="#">Holdet-priser</a><span class="what">På holdet.dk, logget ind. Priserne efter aftenens etape.</span><button type="button" class="ghost" data-copy="bm-holdet">Kopiér</button></div>
+  <div class="bm"><a id="bm-pcsRiders" href="#">PCS-ryttertyper</a><span class="what">Kun før et nyt løb: på løbets startliste. Henter alle ryttere (ca. 3 min).</span><button type="button" class="ghost" data-copy="bm-pcsRiders">Kopiér</button></div>
+</div>
+<p class="mut" id="bmNote"></p>
+</main>
+
+<script src="/bookmarklets.js"></script>
+<script>
+(() => {
+  'use strict';
+  const KEY = 'tourspilletSecret', GKEY = 'tourspilletGameId';
+  // Kun disse oprindelser må aflevere data (bogmærkerne kører på dem).
+  const ALLOWED = ['https://www.holdet.dk', 'https://holdet.dk', 'https://nexus-app-fantasy.holdet.dk', 'https://www.procyclingstats.com', 'https://procyclingstats.com'];
+  const KINDS = ['holdet', 'pcs-result', 'pcs-riders'];
+  const MAX_CHARS = 30_000_000, PORTION_CHARS = 1_500_000;
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, props, ...kids) => { const e = document.createElement(tag); Object.assign(e, props || {}); for (const k of kids) e.append(k); return e; };
+  const BM = window.TOURSPILLET_BOOKMARKLETS || null;
+  const GAMES = window.TOURSPILLET_GAMES || { defaultGameId: 618, games: [{ gameId: 618, label: 'Tour de France 2026' }] };
+  const store = { get: (k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* privat tilstand */ } } };
+
+  // ---------- status: spørger kun om endpointet er sat op (ingen kode sendes)
+  fetch('/api/ingest', { method: 'GET', headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store' })
+    .then((r) => r.ok ? r.json() : Promise.reject(r.status))
+    .then((j) => { const s = $('status'); if (j.ready) { s.textContent = 'Indsendelse er klar ✓'; s.className = 'ok'; } else { s.textContent = 'Indsendelse er ikke sat op endnu — se README ("Aftenen på to klik").'; s.className = 'bad'; } })
+    .catch(() => { const s = $('status'); s.textContent = 'Kunne ikke nå serveren (/api/ingest). Er siden udrullet på Vercel?'; s.className = 'bad'; });
+
+  // ---------- kode og bogmærker (bogmærkerne indeholder IKKE koden)
+  const sel = $('game');
+  for (const g of GAMES.games) sel.appendChild(el('option', { value: String(g.gameId), textContent: `${g.label} (spil ${g.gameId})` }));
+  sel.value = store.get(GKEY) || String(GAMES.defaultGameId);
+  if (!sel.value) sel.value = String(GAMES.defaultGameId);
+  const secretInput = $('secret');
+  secretInput.value = store.get(KEY);
+  const renderBookmarks = () => {
+    $('bmNote').textContent = BM ? `Bogmærkerne er lavet til ${location.origin} og spil ${sel.value}. Lav dem kun igen, hvis du skifter spil.` : 'Bogmærke-koden mangler (public/bookmarklets.js).';
+    for (const k of ['holdet', 'pcsResult', 'pcsRiders']) {
+      const a = $('bm-' + k);
+      if (!BM) { a.setAttribute('href', '#'); continue; }
+      const cfg = JSON.stringify({ origin: location.origin, gameId: Number(sel.value) });
+      a.setAttribute('href', 'javascript:' + encodeURIComponent(BM[k].replace('__CFG__', () => cfg)));
+    }
+  };
+  $('save').addEventListener('click', () => {
+    store.set(KEY, secretInput.value.trim());
+    $('secretMsg').textContent = secretInput.value.trim() ? 'Gemt i denne browser ✓' : 'Koden er slettet fra denne browser.';
+    if (pending && store.get(KEY)) { const p = pending; pending = null; submit(p); }
+  });
+  $('show').addEventListener('click', () => { const t = secretInput.type === 'password'; secretInput.type = t ? 'text' : 'password'; $('show').textContent = t ? 'Skjul' : 'Vis'; });
+  sel.addEventListener('change', () => { store.set(GKEY, sel.value); renderBookmarks(); });
+  for (const b of document.querySelectorAll('[data-copy]')) b.addEventListener('click', async () => {
+    const href = $(b.dataset.copy).getAttribute('href'); // bogmærke-kode uden kode
+    if (!href || href === '#') return;
+    try { await navigator.clipboard.writeText(href); b.textContent = 'Kopieret ✓'; } catch (e) { b.textContent = 'Kunne ikke kopiere'; }
+    setTimeout(() => { b.textContent = 'Kopiér'; }, 2500);
+  });
+  for (const a of document.querySelectorAll('.bm a')) a.addEventListener('click', (e) => { e.preventDefault(); $('bmNote').textContent = 'Træk knappen op i bogmærkelinjen — den skal bruges på holdet.dk eller procyclingstats.com, ikke her.'; });
+  renderBookmarks();
+
+  // ---------- indsendelse → kvittering (alt fra data vises som TEKST)
+  let pending = null;
+  const ICON = { green: '✓', yellow: '!', red: '✗' };
+  const showReceipt = (rc, req) => {
+    const tone = ['green', 'yellow', 'red'].includes(rc.tone) ? rc.tone : 'red';
+    const body = el('div', { className: 'body' });
+    for (const l of Array.isArray(rc.lines) ? rc.lines : []) body.append(el('p', { textContent: String(l) }));
+    if (rc.question && Array.isArray(rc.question.choices)) {
+      body.append(el('p', { textContent: String(rc.question.text || '') }));
+      const row = el('div', { className: 'row' });
+      for (const c of rc.question.choices) row.append(el('button', { type: 'button', textContent: String(c.label), onclick: () => submit({ ...req, stage: String(c.stage), force: c.force ? '1' : undefined }) }));
+      body.append(row);
+    }
+    if (rc.canForce) body.append(el('button', { type: 'button', className: 'danger', textContent: 'Overskriv alligevel', onclick: () => submit({ ...req, force: '1' }) }));
+    if (rc.kind === 'holdet' && Number.isInteger(rc.stage) && !rc.question) {
+      const inp = el('input', { type: 'number', min: '0', max: '30', value: String(rc.stage), inputMode: 'numeric' });
+      const verb = rc.stageSaved ? 'Flyt' : 'Gem';
+      body.append(el('div', { className: 'row fix' }, el('span', { textContent: `Forkert etape? ${verb} snapshottet til etape` }), inp,
+        el('button', { type: 'button', className: 'ghost', textContent: verb, onclick: () => submit({ ...req, stage: String(inp.value), moveFrom: rc.stageSaved ? String(rc.stage) : req.moveFrom, force: undefined }) })));
+    }
+    if (Array.isArray(rc.saved) && rc.saved.length) {
+      const ul = el('ul'); for (const p of rc.saved.slice(0, 300)) ul.append(el('li', {}, el('code', { textContent: String(p) })));
+      body.append(el('details', {}, el('summary', { textContent: `${rc.saved.length} fil${rc.saved.length === 1 ? '' : 'er'} gemt` }), ul));
+    }
+    const card = el('section', { className: 'kv ' + tone, role: 'status' },
+      el('div', { className: 'banner' }, el('div', { className: 'icon', textContent: ICON[tone] }), el('h2', { textContent: String(rc.title || '') })), body);
+    $('kvs').prepend(card);
+    document.title = `${tone === 'green' ? 'Grøn' : tone === 'yellow' ? 'Gul' : 'Rød'}: ${String(rc.title || '')}`;
+    card.scrollIntoView({ block: 'start' });
+    return card;
+  };
+  const post = async (req) => {
+    const secret = store.get(KEY);
+    let r;
+    try {
+      r = await fetch('/api/ingest', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store', body: JSON.stringify({ secret, ...req }) });
+    } catch (e) { return { tone: 'red', title: 'Kunne ikke nå serveren', lines: ['Tjek forbindelsen og prøv igen.'] }; }
+    try { return await r.json(); } catch (e) { return { tone: 'red', title: `Serveren svarede ${r.status}`, lines: ['Svaret kunne ikke læses.'] }; }
+  };
+  async function submit(req) {
+    $('wait').hidden = true;
+    if (!store.get(KEY)) {
+      pending = req;
+      showReceipt({ tone: 'yellow', title: 'Skriv din kode først', lines: ['Dataene er modtaget. Skriv koden under "Din kode" og tryk Gem — så sendes de.'] }, req);
+      secretInput.focus();
+      return;
+    }
+    // ryttertyper: i portioner (hver sin kvittering), ellers én indsendelse
+    if (req.kind === 'pcs-riders' && Array.isArray(req.riders)) {
+      const portions = [[]]; let size = 0;
+      for (const r of req.riders) { const n = JSON.stringify(r).length; if (size + n > PORTION_CHARS && portions.at(-1).length) { portions.push([]); size = 0; } portions.at(-1).push(r); size += n; }
+      for (let i = 0; i < portions.length; i++) {
+        $('wait').hidden = false; $('wait').textContent = `Sender portion ${i + 1} af ${portions.length}…`;
+        const one = { kind: 'pcs-riders', payload: JSON.stringify(portions[i]) };
+        showReceipt(await post(one), one);
+      }
+      $('wait').hidden = true;
+      return;
+    }
+    $('wait').hidden = false; $('wait').textContent = 'Sender…';
+    const rc = await post(req);
+    $('wait').hidden = true;
+    showReceipt(rc, req);
+  }
+
+  /** Utroværdige data (fra en fremmed side eller indsat) → en indsendelse, eller null. */
+  const toRequest = (kind, payload, gameId) => {
+    if (!KINDS.includes(kind)) return null;
+    if (payload == null || typeof payload !== 'object') return null;
+    const text = JSON.stringify(payload);
+    if (text.length > MAX_CHARS) return null;
+    const req = { kind, payload: text };
+    if (kind === 'holdet') { const g = String(gameId ?? sel.value); if (!/^\d{1,6}$/.test(g)) return null; req.gameId = g; }
+    if (kind === 'pcs-riders') { if (!Array.isArray(payload)) return null; req.riders = payload; delete req.payload; }
+    return req;
+  };
+  const detect = (j) => {
+    if (j && j.tourspillet === 1) return toRequest(String(j.kind), j.payload, j.gameId);
+    if (Array.isArray(j)) return toRequest('pcs-riders', j);
+    if (j && Array.isArray(j.items) && j._embedded) return toRequest('holdet', j, sel.value);
+    if (j && Array.isArray(j.results) && j.race) return toRequest('pcs-result', j);
+    if (j && j.rider && Array.isArray(j.results)) return toRequest('pcs-riders', [j]);
+    return null;
+  };
+
+  // ---------- nødvej: indsæt
+  const msg = (t) => { $('pasteMsg').textContent = t; };
+  const pasteMode = (why) => {
+    $('wait').hidden = true;
+    if (why) $('pasteHelp').textContent = why;
+    $('paste-sec').scrollIntoView({ block: 'start' });
+    $('paste').focus();
+  };
+  $('pasteBtn').addEventListener('click', async () => {
+    try { $('paste').value = await navigator.clipboard.readText(); msg(''); } catch (e) { msg('Browseren tillod ikke at læse udklipsholderen — indsæt i feltet med Ctrl/Cmd+V.'); }
+  });
+  $('send').addEventListener('click', () => {
+    let j;
+    try { j = JSON.parse($('paste').value); } catch (e) { msg('Teksten er ikke gyldig JSON. Kopiér hele teksten fra bogmærket og prøv igen.'); return; }
+    const req = detect(j);
+    if (!req) { msg('Kan ikke se, hvad det er: forventede holdet-data, et PCS-etaperesultat eller ryttertyper.'); return; }
+    msg(''); submit(req);
+  });
+
+  // ---------- modtag: håndtryk med bogmærkets fane (#modtag, #modtag-ryttere)
+  const hash = location.hash;
+  if (hash === '#indsaet') pasteMode();
+  if (hash.startsWith('#modtag')) {
+    const riders = hash === '#modtag-ryttere';
+    const opener = window.opener;
+    if (!opener) {
+      pasteMode('Siden, du kom fra, tillod ikke direkte aflevering. Bogmærket har kopieret dataene — indsæt dem her og tryk Send.');
+    } else {
+      $('wait').hidden = false;
+      $('wait').textContent = riders ? 'Venter på ryttertyperne fra PCS-fanen (ca. 1 rytter pr. sekund — lad begge faner være åbne)…' : 'Venter på data fra bogmærket…';
+      let got = false;
+      const hello = () => { for (const o of ALLOWED) { try { opener.postMessage({ type: 'tourspillet-klar' }, o); } catch (e) { /* lukket */ } } };
+      hello();
+      const timer = setInterval(() => { if (!got) hello(); }, 500);
+      const giveUp = setTimeout(() => { if (!got) { clearInterval(timer); pasteMode('Data kom ikke frem direkte. Bogmærket har kopieret dem — indsæt dem her og tryk Send.'); } }, riders ? 20 * 60 * 1000 : 20 * 1000);
+      window.addEventListener('message', (e) => {
+        if (got || !ALLOWED.includes(e.origin) || e.source !== opener) return; // kun bogmærkets fane, kun kendte sider
+        const d = e.data;
+        if (!d || typeof d !== 'object' || d.type !== 'tourspillet-data') return;
+        const req = toRequest(String(d.kind), d.payload, d.gameId);
+        if (!req) return;
+        got = true; clearInterval(timer); clearTimeout(giveUp);
+        try { e.source.postMessage({ type: 'tourspillet-modtaget' }, e.origin); } catch (err) { /* ok */ }
+        submit(req);
+      });
+    }
+  }
+})();
+</script>
+</body>
+</html>

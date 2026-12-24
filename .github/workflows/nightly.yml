@@ -1,0 +1,28 @@
+# Natlig kontrol: mangler en kørt etape? Kører `npm run validate -- --nightly`
+# én gang i døgnet. Er en etape kørt (iflg. etapeoversigtens dato, mindst 28
+# timer siden) uden at både etaperesultat og holdet-snapshot er gemt — og står
+# hullet ikke i KNOWN_GAPS i scripts/validateFixtures.ts — fejler kørslen, og
+# GitHub sender en mail til repo-ejeren.
+# Støjer ikke uden for løb: der er så ingen nye etaper, og gamle huller står i
+# KNOWN_GAPS (vises som KENDT).
+name: nightly
+
+on:
+  schedule:
+    - cron: '17 5 * * *' # 05:17 UTC = 07:17 dansk sommertid, morgenen efter etapen
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  nightly:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run validate -- --nightly
