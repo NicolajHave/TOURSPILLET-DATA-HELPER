@@ -1,0 +1,3910 @@
+{
+ "description": "Flerløbs-backtest (npm run backtest:multi): motoren no-lookahead pr. etape på alle løb i fixtures/pcs. Hovedkørsel = neutralt felt (startliste, pris/ejerandel 0), form fra alle resultater før etapens dato, ingen faktisk GC. Regel-kr = etapeplacering+målpoint+holdbonus/TTT-hold+udgået-straf (UDEN klassement, trøjer, sen ankomst). Deterministisk — grundlinje ved modelændringer.",
+ "method": {
+  "rho": "Spearman(afrundet expΔ, −placering) over feltet i etapens resultatliste; ikke-fuldførte = sidstepladsen (som scripts/backtest.ts)",
+  "ci": "percentil-bootstrap (2000 træk, seedet) af ρ-gennemsnittet over etaper; intet interval ved < 2 etaper",
+  "forFaa": "grupper med < 5 etaper markeres forFaa",
+  "coverage": "cov3 = andel af feltet med ≥ 3 resultater før etapen; covProfile = andel med ≥ 1 tidligere resultat på en profil etapens styrke læser; \"god dækning\" = cov3 ≥ 0.667 OG covProfile ≥ 0.333",
+  "captains": "captain = fladens kaptajn (max expΔ + GC + trøjer); stageCaptain = max expΔ (etape-kanalen, det regel-kr måler); formCaptain = referencereglen; hindsight = højeste regel-kr i feltet",
+  "captainRef": "referenceregel: rytteren med stærkest rå form (recency-vægtet, alle profiler) — profil-blind",
+  "ruleKrIncluded": [
+   "etapeplacering 1-15",
+   "målpoint × 3.000 (motorens pointskala pr. profil)",
+   "holdbonus hold 1/2/3 (60/30/20k)",
+   "TTT holdplads 1-5",
+   "DNF −50k / DNS −100k (OTL/DSQ som DNF)"
+  ],
+  "ruleKrMissing": [
+   "sammenlagt (GC 1-10)",
+   "trøjer",
+   "sen ankomst (−3k/min)",
+   "mellemspurter/KOM-point undervejs",
+   "mest angrebsivrige"
+  ]
+ },
+ "stages": [
+  {
+   "raceId": "tour-de-france-2025",
+   "stageNo": 1,
+   "date": "2025-07-05",
+   "profile": "sprint",
+   "n": 184,
+   "rho": 0.02,
+   "top10hit": 0,
+   "randTop10": 0.543,
+   "winner": "Jasper Philipsen",
+   "winnerModelRank": 96,
+   "cov1": 0.005,
+   "cov3": 0.005,
+   "covProfile": 0.005,
+   "captain": {
+    "name": "Quinn Simmons",
+    "slug": "quinn-simmons",
+    "kr": 0,
+    "place": 142
+   },
+   "stageCaptain": {
+    "name": "Quinn Simmons",
+    "slug": "quinn-simmons",
+    "kr": 0,
+    "place": 142
+   },
+   "formCaptain": {
+    "name": "Quinn Simmons",
+    "slug": "quinn-simmons",
+    "kr": 0,
+    "place": 142
+   },
+   "hindsight": {
+    "name": "Jasper Philipsen",
+    "slug": "jasper-philipsen",
+    "kr": 470000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2025",
+   "stageNo": 2,
+   "date": "2025-07-06",
+   "profile": "punch",
+   "n": 182,
+   "rho": 0.071,
+   "top10hit": 0,
+   "randTop10": 0.549,
+   "winner": "Mathieu van der Poel",
+   "winnerModelRank": 25,
+   "cov1": 1,
+   "cov3": 0.005,
+   "covProfile": 0.005,
+   "captain": {
+    "name": "Quinn Simmons",
+    "slug": "quinn-simmons",
+    "kr": 0,
+    "place": 108
+   },
+   "stageCaptain": {
+    "name": "Quinn Simmons",
+    "slug": "quinn-simmons",
+    "kr": 0,
+    "place": 108
+   },
+   "formCaptain": {
+    "name": "Quinn Simmons",
+    "slug": "quinn-simmons",
+    "kr": 0,
+    "place": 108
+   },
+   "hindsight": {
+    "name": "Mathieu van der Poel",
+    "slug": "mathieu-van-der-poel",
+    "kr": 350000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2025",
+   "stageNo": 3,
+   "date": "2025-07-07",
+   "profile": "sprint",
+   "n": 182,
+   "rho": 0.281,
+   "top10hit": 2,
+   "randTop10": 0.549,
+   "winner": "Tim Merlier",
+   "winnerModelRank": 74,
+   "cov1": 1,
+   "cov3": 0.005,
+   "covProfile": 1,
+   "captain": {
+    "name": "Jasper Philipsen",
+    "slug": "jasper-philipsen",
+    "kr": -50000,
+    "place": "DNF"
+   },
+   "stageCaptain": {
+    "name": "Jasper Philipsen",
+    "slug": "jasper-philipsen",
+    "kr": -50000,
+    "place": "DNF"
+   },
+   "formCaptain": {
+    "name": "Quinn Simmons",
+    "slug": "quinn-simmons",
+    "kr": 30000,
+    "place": 128
+   },
+   "hindsight": {
+    "name": "Tim Merlier",
+    "slug": "tim-merlier",
+    "kr": 470000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2025",
+   "stageNo": 4,
+   "date": "2025-07-08",
+   "profile": "punch",
+   "n": 181,
+   "rho": 0.571,
+   "top10hit": 6,
+   "randTop10": 0.552,
+   "winner": "Tadej Pogacar",
+   "winnerModelRank": 2,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Mathieu van der Poel",
+    "slug": "mathieu-van-der-poel",
+    "kr": 255000,
+    "place": 2
+   },
+   "stageCaptain": {
+    "name": "Mathieu van der Poel",
+    "slug": "mathieu-van-der-poel",
+    "kr": 255000,
+    "place": 2
+   },
+   "formCaptain": {
+    "name": "Quinn Simmons",
+    "slug": "quinn-simmons",
+    "kr": 0,
+    "place": 70
+   },
+   "hindsight": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 350000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2025",
+   "stageNo": 5,
+   "date": "2025-07-09",
+   "profile": "itt",
+   "n": 181,
+   "rho": 0.171,
+   "top10hit": 1,
+   "randTop10": 0.552,
+   "winner": "Remco Evenepoel",
+   "winnerModelRank": 25,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 0.006,
+   "captain": {
+    "name": "Quinn Simmons",
+    "slug": "quinn-simmons",
+    "kr": 0,
+    "place": 145
+   },
+   "stageCaptain": {
+    "name": "Quinn Simmons",
+    "slug": "quinn-simmons",
+    "kr": 0,
+    "place": 145
+   },
+   "formCaptain": {
+    "name": "Quinn Simmons",
+    "slug": "quinn-simmons",
+    "kr": 0,
+    "place": 145
+   },
+   "hindsight": {
+    "name": "Remco Evenepoel",
+    "slug": "remco-evenepoel",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2025",
+   "stageNo": 6,
+   "date": "2025-07-10",
+   "profile": "punch",
+   "n": 179,
+   "rho": 0.557,
+   "top10hit": 3,
+   "randTop10": 0.559,
+   "winner": "Ben Healy",
+   "winnerModelRank": 69,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 112000,
+    "place": 9
+   },
+   "stageCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 112000,
+    "place": 9
+   },
+   "formCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 112000,
+    "place": 9
+   },
+   "hindsight": {
+    "name": "Ben Healy",
+    "slug": "ben-healy",
+    "kr": 350000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2025",
+   "stageNo": 7,
+   "date": "2025-07-11",
+   "profile": "punch",
+   "n": 179,
+   "rho": 0.589,
+   "top10hit": 5,
+   "randTop10": 0.559,
+   "winner": "Tadej Pogacar",
+   "winnerModelRank": 1,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 350000,
+    "place": 1
+   },
+   "stageCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 350000,
+    "place": 1
+   },
+   "formCaptain": {
+    "name": "Quinn Simmons",
+    "slug": "quinn-simmons",
+    "kr": 0,
+    "place": 78
+   },
+   "hindsight": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 350000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2025",
+   "stageNo": 8,
+   "date": "2025-07-12",
+   "profile": "sprint",
+   "n": 177,
+   "rho": 0.433,
+   "top10hit": 1,
+   "randTop10": 0.565,
+   "winner": "MILAN Jonathan",
+   "winnerModelRank": 4,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 0,
+    "place": 42
+   },
+   "stageCaptain": {
+    "name": "Tim Merlier",
+    "slug": "tim-merlier",
+    "kr": 0,
+    "place": 56
+   },
+   "formCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 0,
+    "place": 42
+   },
+   "hindsight": {
+    "name": "MILAN Jonathan",
+    "slug": "jonathan-milan",
+    "kr": 470000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2025",
+   "stageNo": 9,
+   "date": "2025-07-13",
+   "profile": "sprint",
+   "n": 176,
+   "rho": 0.582,
+   "top10hit": 5,
+   "randTop10": 0.568,
+   "winner": "Tim Merlier",
+   "winnerModelRank": 3,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 0,
+    "place": 26
+   },
+   "stageCaptain": {
+    "name": "MILAN Jonathan",
+    "slug": "jonathan-milan",
+    "kr": 270000,
+    "place": 2
+   },
+   "formCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 0,
+    "place": 26
+   },
+   "hindsight": {
+    "name": "Tim Merlier",
+    "slug": "tim-merlier",
+    "kr": 470000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2025",
+   "stageNo": 10,
+   "date": "2025-07-14",
+   "profile": "punch",
+   "n": 175,
+   "rho": 0.592,
+   "top10hit": 3,
+   "randTop10": 0.571,
+   "winner": "YATES Simon",
+   "winnerModelRank": 16,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 112000,
+    "place": 9
+   },
+   "stageCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 112000,
+    "place": 9
+   },
+   "formCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 112000,
+    "place": 9
+   },
+   "hindsight": {
+    "name": "YATES Simon",
+    "slug": "simon-yates",
+    "kr": 350000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2025",
+   "stageNo": 11,
+   "date": "2025-07-16",
+   "profile": "break",
+   "n": 172,
+   "rho": 0.059,
+   "top10hit": 2,
+   "randTop10": 0.581,
+   "winner": "Jonas Abrahamsen",
+   "winnerModelRank": 90,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 0.006,
+   "captain": {
+    "name": "Quinn Simmons",
+    "slug": "quinn-simmons",
+    "kr": 106000,
+    "place": 9
+   },
+   "stageCaptain": {
+    "name": "Quinn Simmons",
+    "slug": "quinn-simmons",
+    "kr": 106000,
+    "place": 9
+   },
+   "formCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 0,
+    "place": 35
+   },
+   "hindsight": {
+    "name": "Jonas Abrahamsen",
+    "slug": "jonas-abrahamsen",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2025",
+   "stageNo": 12,
+   "date": "2025-07-17",
+   "profile": "mountain",
+   "n": 172,
+   "rho": -0.123,
+   "top10hit": 0,
+   "randTop10": 0.581,
+   "winner": "Tadej Pogacar",
+   "winnerModelRank": 27,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 0.006,
+   "captain": {
+    "name": "Quinn Simmons",
+    "slug": "quinn-simmons",
+    "kr": 0,
+    "place": 85
+   },
+   "stageCaptain": {
+    "name": "Quinn Simmons",
+    "slug": "quinn-simmons",
+    "kr": 0,
+    "place": 85
+   },
+   "formCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 320000,
+    "place": 1
+   },
+   "hindsight": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2025",
+   "stageNo": 13,
+   "date": "2025-07-18",
+   "profile": "itt",
+   "n": 171,
+   "rho": 0.365,
+   "top10hit": 4,
+   "randTop10": 0.585,
+   "winner": "Tadej Pogacar",
+   "winnerModelRank": 2,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 320000,
+    "place": 1
+   },
+   "stageCaptain": {
+    "name": "Remco Evenepoel",
+    "slug": "remco-evenepoel",
+    "kr": 67000,
+    "place": 12
+   },
+   "formCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 320000,
+    "place": 1
+   },
+   "hindsight": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2025",
+   "stageNo": 14,
+   "date": "2025-07-19",
+   "profile": "mountain",
+   "n": 171,
+   "rho": 0.693,
+   "top10hit": 8,
+   "randTop10": 0.585,
+   "winner": "Thymen Arensman",
+   "winnerModelRank": 40,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 231000,
+    "place": 2
+   },
+   "stageCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 231000,
+    "place": 2
+   },
+   "formCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 231000,
+    "place": 2
+   },
+   "hindsight": {
+    "name": "Thymen Arensman",
+    "slug": "thymen-arensman",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2025",
+   "stageNo": 15,
+   "date": "2025-07-20",
+   "profile": "break",
+   "n": 167,
+   "rho": 0.458,
+   "top10hit": 1,
+   "randTop10": 0.599,
+   "winner": "Tim Wellens",
+   "winnerModelRank": 51,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 60000,
+    "place": 33
+   },
+   "stageCaptain": {
+    "name": "Jonas Abrahamsen",
+    "slug": "jonas-abrahamsen",
+    "kr": 0,
+    "place": 30
+   },
+   "formCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 60000,
+    "place": 33
+   },
+   "hindsight": {
+    "name": "Tim Wellens",
+    "slug": "tim-wellens",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2025",
+   "stageNo": 16,
+   "date": "2025-07-22",
+   "profile": "mountain",
+   "n": 166,
+   "rho": 0.628,
+   "top10hit": 5,
+   "randTop10": 0.602,
+   "winner": "Valentin Paret-Peintre",
+   "winnerModelRank": 55,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 143000,
+    "place": 5
+   },
+   "stageCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 143000,
+    "place": 5
+   },
+   "formCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 143000,
+    "place": 5
+   },
+   "hindsight": {
+    "name": "Valentin Paret-Peintre",
+    "slug": "valentin-paret-peintre",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2025",
+   "stageNo": 17,
+   "date": "2025-07-23",
+   "profile": "sprint",
+   "n": 165,
+   "rho": 0.301,
+   "top10hit": 2,
+   "randTop10": 0.606,
+   "winner": "MILAN Jonathan",
+   "winnerModelRank": 1,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 0,
+    "place": 27
+   },
+   "stageCaptain": {
+    "name": "MILAN Jonathan",
+    "slug": "jonathan-milan",
+    "kr": 470000,
+    "place": 1
+   },
+   "formCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 0,
+    "place": 27
+   },
+   "hindsight": {
+    "name": "MILAN Jonathan",
+    "slug": "jonathan-milan",
+    "kr": 470000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2025",
+   "stageNo": 18,
+   "date": "2025-07-24",
+   "profile": "mountain",
+   "n": 164,
+   "rho": 0.75,
+   "top10hit": 6,
+   "randTop10": 0.61,
+   "winner": "Ben O'Connor",
+   "winnerModelRank": 23,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 231000,
+    "place": 2
+   },
+   "stageCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 231000,
+    "place": 2
+   },
+   "formCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 231000,
+    "place": 2
+   },
+   "hindsight": {
+    "name": "Ben O'Connor",
+    "slug": "ben-o-connor",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2025",
+   "stageNo": 19,
+   "date": "2025-07-25",
+   "profile": "mountain",
+   "n": 161,
+   "rho": 0.803,
+   "top10hit": 8,
+   "randTop10": 0.621,
+   "winner": "Thymen Arensman",
+   "winnerModelRank": 5,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 195000,
+    "place": 3
+   },
+   "stageCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 195000,
+    "place": 3
+   },
+   "formCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 195000,
+    "place": 3
+   },
+   "hindsight": {
+    "name": "Thymen Arensman",
+    "slug": "thymen-arensman",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2025",
+   "stageNo": 20,
+   "date": "2025-07-26",
+   "profile": "break",
+   "n": 161,
+   "rho": 0.481,
+   "top10hit": 2,
+   "randTop10": 0.621,
+   "winner": "GROVES Kaden",
+   "winnerModelRank": 84,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 0,
+    "place": 32
+   },
+   "stageCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 0,
+    "place": 32
+   },
+   "formCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 0,
+    "place": 32
+   },
+   "hindsight": {
+    "name": "GROVES Kaden",
+    "slug": "kaden-groves",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2025",
+   "stageNo": 21,
+   "date": "2025-07-27",
+   "profile": "punch",
+   "n": 160,
+   "rho": 0.141,
+   "top10hit": 3,
+   "randTop10": 0.625,
+   "winner": "VAN AERT Wout",
+   "winnerModelRank": 18,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 177000,
+    "place": 4
+   },
+   "stageCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 177000,
+    "place": 4
+   },
+   "formCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 177000,
+    "place": 4
+   },
+   "hindsight": {
+    "name": "VAN AERT Wout",
+    "slug": "wout-van-aert",
+    "kr": 350000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "vuelta-a-espana-2025",
+   "stageNo": 1,
+   "date": "2025-08-23",
+   "profile": "sprint",
+   "n": 184,
+   "rho": -0.014,
+   "top10hit": 2,
+   "randTop10": 0.543,
+   "winner": "Jasper Philipsen",
+   "winnerModelRank": 1,
+   "cov1": 0.158,
+   "cov3": 0.152,
+   "covProfile": 0.158,
+   "captain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 0,
+    "place": 41
+   },
+   "stageCaptain": {
+    "name": "Jasper Philipsen",
+    "slug": "jasper-philipsen",
+    "kr": 470000,
+    "place": 1
+   },
+   "formCaptain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 0,
+    "place": 41
+   },
+   "hindsight": {
+    "name": "Jasper Philipsen",
+    "slug": "jasper-philipsen",
+    "kr": 470000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "vuelta-a-espana-2025",
+   "stageNo": 2,
+   "date": "2025-08-24",
+   "profile": "punch_steep",
+   "n": 184,
+   "rho": 0.147,
+   "top10hit": 3,
+   "randTop10": 0.543,
+   "winner": "Jonas Vingegaard",
+   "winnerModelRank": 1,
+   "cov1": 1,
+   "cov3": 0.158,
+   "covProfile": 0.158,
+   "captain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 350000,
+    "place": 1
+   },
+   "stageCaptain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 350000,
+    "place": 1
+   },
+   "formCaptain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 350000,
+    "place": 1
+   },
+   "hindsight": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 350000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "vuelta-a-espana-2025",
+   "stageNo": 3,
+   "date": "2025-08-25",
+   "profile": "punch",
+   "n": 183,
+   "rho": 0.127,
+   "top10hit": 2,
+   "randTop10": 0.546,
+   "winner": "GAUDU David",
+   "winnerModelRank": 96,
+   "cov1": 1,
+   "cov3": 0.153,
+   "covProfile": 0.153,
+   "captain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 216000,
+    "place": 3
+   },
+   "stageCaptain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 216000,
+    "place": 3
+   },
+   "formCaptain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 216000,
+    "place": 3
+   },
+   "hindsight": {
+    "name": "GAUDU David",
+    "slug": "david-gaudu",
+    "kr": 350000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "vuelta-a-espana-2025",
+   "stageNo": 4,
+   "date": "2025-08-26",
+   "profile": "mountain",
+   "n": 181,
+   "rho": 0.188,
+   "top10hit": 0,
+   "randTop10": 0.552,
+   "winner": "TURNER Ben",
+   "winnerModelRank": 108,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 0,
+    "place": 42
+   },
+   "stageCaptain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 0,
+    "place": 42
+   },
+   "formCaptain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 0,
+    "place": 42
+   },
+   "hindsight": {
+    "name": "TURNER Ben",
+    "slug": "ben-turner",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "vuelta-a-espana-2025",
+   "stageNo": 6,
+   "date": "2025-08-28",
+   "profile": "mountain",
+   "n": 179,
+   "rho": 0.572,
+   "top10hit": 1,
+   "randTop10": 0.559,
+   "winner": "VINE Jay",
+   "winnerModelRank": 80,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 85000,
+    "place": 11
+   },
+   "stageCaptain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 85000,
+    "place": 11
+   },
+   "formCaptain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 85000,
+    "place": 11
+   },
+   "hindsight": {
+    "name": "VINE Jay",
+    "slug": "jay-vine",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "vuelta-a-espana-2025",
+   "stageNo": 7,
+   "date": "2025-08-29",
+   "profile": "mountain",
+   "n": 175,
+   "rho": 0.562,
+   "top10hit": 0,
+   "randTop10": 0.571,
+   "winner": "Juan Ayuso",
+   "winnerModelRank": 23,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 0,
+    "place": 20
+   },
+   "stageCaptain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 0,
+    "place": 20
+   },
+   "formCaptain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 0,
+    "place": 20
+   },
+   "hindsight": {
+    "name": "Juan Ayuso",
+    "slug": "juan-ayuso-pesquera",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "vuelta-a-espana-2025",
+   "stageNo": 8,
+   "date": "2025-08-30",
+   "profile": "sprint",
+   "n": 172,
+   "rho": 0.374,
+   "top10hit": 3,
+   "randTop10": 0.581,
+   "winner": "Jasper Philipsen",
+   "winnerModelRank": 1,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 0,
+    "place": 53
+   },
+   "stageCaptain": {
+    "name": "Jasper Philipsen",
+    "slug": "jasper-philipsen",
+    "kr": 470000,
+    "place": 1
+   },
+   "formCaptain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 0,
+    "place": 53
+   },
+   "hindsight": {
+    "name": "Jasper Philipsen",
+    "slug": "jasper-philipsen",
+    "kr": 470000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "vuelta-a-espana-2025",
+   "stageNo": 9,
+   "date": "2025-08-31",
+   "profile": "mountain",
+   "n": 169,
+   "rho": 0.518,
+   "top10hit": 4,
+   "randTop10": 0.592,
+   "winner": "Jonas Vingegaard",
+   "winnerModelRank": 1,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 320000,
+    "place": 1
+   },
+   "stageCaptain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 320000,
+    "place": 1
+   },
+   "formCaptain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 320000,
+    "place": 1
+   },
+   "hindsight": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "vuelta-a-espana-2025",
+   "stageNo": 10,
+   "date": "2025-09-02",
+   "profile": "punch_steep",
+   "n": 169,
+   "rho": 0.189,
+   "top10hit": 2,
+   "randTop10": 0.592,
+   "winner": "VINE Jay",
+   "winnerModelRank": 34,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 88000,
+    "place": 11
+   },
+   "stageCaptain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 88000,
+    "place": 11
+   },
+   "formCaptain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 88000,
+    "place": 11
+   },
+   "hindsight": {
+    "name": "VINE Jay",
+    "slug": "jay-vine",
+    "kr": 350000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "vuelta-a-espana-2025",
+   "stageNo": 12,
+   "date": "2025-09-04",
+   "profile": "break",
+   "n": 164,
+   "rho": 0.322,
+   "top10hit": 2,
+   "randTop10": 0.61,
+   "winner": "Juan Ayuso",
+   "winnerModelRank": 70,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 0,
+    "place": 46
+   },
+   "stageCaptain": {
+    "name": "GAUDU David",
+    "slug": "david-gaudu",
+    "kr": 20000,
+    "place": 122
+   },
+   "formCaptain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 0,
+    "place": 46
+   },
+   "hindsight": {
+    "name": "Juan Ayuso",
+    "slug": "juan-ayuso-pesquera",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "vuelta-a-espana-2025",
+   "stageNo": 13,
+   "date": "2025-09-05",
+   "profile": "mountain",
+   "n": 162,
+   "rho": 0.491,
+   "top10hit": 5,
+   "randTop10": 0.617,
+   "winner": "ALMEIDA João",
+   "winnerModelRank": 6,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 231000,
+    "place": 2
+   },
+   "stageCaptain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 231000,
+    "place": 2
+   },
+   "formCaptain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 231000,
+    "place": 2
+   },
+   "hindsight": {
+    "name": "ALMEIDA João",
+    "slug": "joao-almeida",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "vuelta-a-espana-2025",
+   "stageNo": 14,
+   "date": "2025-09-06",
+   "profile": "mountain",
+   "n": 158,
+   "rho": 0.485,
+   "top10hit": 6,
+   "randTop10": 0.633,
+   "winner": "SOLER Marc",
+   "winnerModelRank": 11,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 231000,
+    "place": 2
+   },
+   "stageCaptain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 231000,
+    "place": 2
+   },
+   "formCaptain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 231000,
+    "place": 2
+   },
+   "hindsight": {
+    "name": "SOLER Marc",
+    "slug": "marc-soler",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "vuelta-a-espana-2025",
+   "stageNo": 15,
+   "date": "2025-09-07",
+   "profile": "break",
+   "n": 157,
+   "rho": 0.24,
+   "top10hit": 3,
+   "randTop10": 0.637,
+   "winner": "Mads Pedersen",
+   "winnerModelRank": 5,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 0,
+    "place": 65
+   },
+   "stageCaptain": {
+    "name": "GAUDU David",
+    "slug": "david-gaudu",
+    "kr": 0,
+    "place": 112
+   },
+   "formCaptain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 0,
+    "place": 65
+   },
+   "hindsight": {
+    "name": "Mads Pedersen",
+    "slug": "mads-pedersen",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "vuelta-a-espana-2025",
+   "stageNo": 16,
+   "date": "2025-09-09",
+   "profile": "mountain",
+   "n": 157,
+   "rho": 0.452,
+   "top10hit": 0,
+   "randTop10": 0.637,
+   "winner": "Egan Bernal",
+   "winnerModelRank": 16,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 18000,
+    "place": 15
+   },
+   "stageCaptain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 18000,
+    "place": 15
+   },
+   "formCaptain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 18000,
+    "place": 15
+   },
+   "hindsight": {
+    "name": "Egan Bernal",
+    "slug": "egan-bernal",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "vuelta-a-espana-2025",
+   "stageNo": 17,
+   "date": "2025-09-10",
+   "profile": "mountain",
+   "n": 154,
+   "rho": 0.58,
+   "top10hit": 5,
+   "randTop10": 0.649,
+   "winner": "PELLIZZARI Giulio",
+   "winnerModelRank": 14,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 179000,
+    "place": 4
+   },
+   "stageCaptain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 179000,
+    "place": 4
+   },
+   "formCaptain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 179000,
+    "place": 4
+   },
+   "hindsight": {
+    "name": "PELLIZZARI Giulio",
+    "slug": "giulio-pellizzari",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "vuelta-a-espana-2025",
+   "stageNo": 18,
+   "date": "2025-09-11",
+   "profile": "itt",
+   "n": 153,
+   "rho": 0.295,
+   "top10hit": 3,
+   "randTop10": 0.654,
+   "winner": "Filippo Ganna",
+   "winnerModelRank": 119,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 0.124,
+   "captain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 106000,
+    "place": 9
+   },
+   "stageCaptain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 106000,
+    "place": 9
+   },
+   "formCaptain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 106000,
+    "place": 9
+   },
+   "hindsight": {
+    "name": "Filippo Ganna",
+    "slug": "filippo-ganna",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "vuelta-a-espana-2025",
+   "stageNo": 19,
+   "date": "2025-09-12",
+   "profile": "sprint",
+   "n": 153,
+   "rho": 0.439,
+   "top10hit": 3,
+   "randTop10": 0.654,
+   "winner": "Jasper Philipsen",
+   "winnerModelRank": 1,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 0,
+    "place": 36
+   },
+   "stageCaptain": {
+    "name": "Jasper Philipsen",
+    "slug": "jasper-philipsen",
+    "kr": 470000,
+    "place": 1
+   },
+   "formCaptain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 0,
+    "place": 36
+   },
+   "hindsight": {
+    "name": "Jasper Philipsen",
+    "slug": "jasper-philipsen",
+    "kr": 470000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "vuelta-a-espana-2025",
+   "stageNo": 20,
+   "date": "2025-09-13",
+   "profile": "mountain",
+   "n": 153,
+   "rho": 0.652,
+   "top10hit": 5,
+   "randTop10": 0.654,
+   "winner": "Jonas Vingegaard",
+   "winnerModelRank": 1,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 320000,
+    "place": 1
+   },
+   "stageCaptain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 320000,
+    "place": 1
+   },
+   "formCaptain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 320000,
+    "place": 1
+   },
+   "hindsight": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "dauphine-2026",
+   "stageNo": 1,
+   "date": "2026-06-07",
+   "profile": "punch",
+   "n": 154,
+   "rho": 0.365,
+   "top10hit": 2,
+   "randTop10": 0.649,
+   "winner": "Alex Baudin",
+   "winnerModelRank": 13,
+   "cov1": 0.643,
+   "cov3": 0.636,
+   "covProfile": 0.63,
+   "captain": {
+    "name": "Dorian Godon",
+    "slug": "dorian-godon",
+    "kr": 0,
+    "place": 112
+   },
+   "stageCaptain": {
+    "name": "Dorian Godon",
+    "slug": "dorian-godon",
+    "kr": 0,
+    "place": 112
+   },
+   "formCaptain": {
+    "name": "Dorian Godon",
+    "slug": "dorian-godon",
+    "kr": 0,
+    "place": 112
+   },
+   "hindsight": {
+    "name": "Alex Baudin",
+    "slug": "alex-baudin",
+    "kr": 350000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "dauphine-2026",
+   "stageNo": 2,
+   "date": "2026-06-08",
+   "profile": "sprint",
+   "n": 149,
+   "rho": 0.239,
+   "top10hit": 2,
+   "randTop10": 0.671,
+   "winner": "Anthon Charmig",
+   "winnerModelRank": 54,
+   "cov1": 1,
+   "cov3": 0.651,
+   "covProfile": 0.638,
+   "captain": {
+    "name": "Dorian Godon",
+    "slug": "dorian-godon",
+    "kr": 0,
+    "place": 145
+   },
+   "stageCaptain": {
+    "name": "Per Strand Hagenes",
+    "slug": "per-strand-hagenes",
+    "kr": 0,
+    "place": 91
+   },
+   "formCaptain": {
+    "name": "Dorian Godon",
+    "slug": "dorian-godon",
+    "kr": 0,
+    "place": 145
+   },
+   "hindsight": {
+    "name": "Anthon Charmig",
+    "slug": "anthon-charmig",
+    "kr": 470000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "dauphine-2026",
+   "stageNo": 4,
+   "date": "2026-06-10",
+   "profile": "sprint",
+   "n": 146,
+   "rho": 0.134,
+   "top10hit": 1,
+   "randTop10": 0.685,
+   "winner": "Quinn Simmons",
+   "winnerModelRank": 80,
+   "cov1": 1,
+   "cov3": 0.658,
+   "covProfile": 1,
+   "captain": {
+    "name": "Dorian Godon",
+    "slug": "dorian-godon",
+    "kr": 0,
+    "place": 16
+   },
+   "stageCaptain": {
+    "name": "Anthon Charmig",
+    "slug": "anthon-charmig",
+    "kr": 0,
+    "place": 52
+   },
+   "formCaptain": {
+    "name": "Dorian Godon",
+    "slug": "dorian-godon",
+    "kr": 0,
+    "place": 16
+   },
+   "hindsight": {
+    "name": "Quinn Simmons",
+    "slug": "quinn-simmons",
+    "kr": 470000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "dauphine-2026",
+   "stageNo": 5,
+   "date": "2026-06-11",
+   "profile": "sprint",
+   "n": 144,
+   "rho": 0.106,
+   "top10hit": 3,
+   "randTop10": 0.694,
+   "winner": "VAN AERT Wout",
+   "winnerModelRank": 41,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Dorian Godon",
+    "slug": "dorian-godon",
+    "kr": 142000,
+    "place": 6
+   },
+   "stageCaptain": {
+    "name": "Quinn Simmons",
+    "slug": "quinn-simmons",
+    "kr": 0,
+    "place": 38
+   },
+   "formCaptain": {
+    "name": "Dorian Godon",
+    "slug": "dorian-godon",
+    "kr": 142000,
+    "place": 6
+   },
+   "hindsight": {
+    "name": "VAN AERT Wout",
+    "slug": "wout-van-aert",
+    "kr": 470000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "dauphine-2026",
+   "stageNo": 6,
+   "date": "2026-06-12",
+   "profile": "mountain",
+   "n": 141,
+   "rho": 0.49,
+   "top10hit": 2,
+   "randTop10": 0.709,
+   "winner": "Maxim Van Gils",
+   "winnerModelRank": 33,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 0.631,
+   "captain": {
+    "name": "Isaac Del Toro",
+    "slug": "isaac-del-toro",
+    "kr": 20000,
+    "place": 20
+   },
+   "stageCaptain": {
+    "name": "Isaac Del Toro",
+    "slug": "isaac-del-toro",
+    "kr": 20000,
+    "place": 20
+   },
+   "formCaptain": {
+    "name": "Dorian Godon",
+    "slug": "dorian-godon",
+    "kr": 0,
+    "place": 64
+   },
+   "hindsight": {
+    "name": "Maxim Van Gils",
+    "slug": "maxim-van-gils",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "dauphine-2026",
+   "stageNo": 7,
+   "date": "2026-06-13",
+   "profile": "mountain",
+   "n": 128,
+   "rho": 0.538,
+   "top10hit": 4,
+   "randTop10": 0.781,
+   "winner": "Isaac Del Toro",
+   "winnerModelRank": 3,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Tobias Halland Johannessen",
+    "slug": "tobias-halland-johannessen",
+    "kr": 195000,
+    "place": 3
+   },
+   "stageCaptain": {
+    "name": "Maxim Van Gils",
+    "slug": "maxim-van-gils",
+    "kr": 0,
+    "place": 51
+   },
+   "formCaptain": {
+    "name": "Dorian Godon",
+    "slug": "dorian-godon",
+    "kr": 0,
+    "place": 81
+   },
+   "hindsight": {
+    "name": "Isaac Del Toro",
+    "slug": "isaac-del-toro",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "dauphine-2026",
+   "stageNo": 8,
+   "date": "2026-06-14",
+   "profile": "mountain",
+   "n": 106,
+   "rho": 0.706,
+   "top10hit": 7,
+   "randTop10": 0.943,
+   "winner": "Isaac Del Toro",
+   "winnerModelRank": 1,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Isaac Del Toro",
+    "slug": "isaac-del-toro",
+    "kr": 320000,
+    "place": 1
+   },
+   "stageCaptain": {
+    "name": "Isaac Del Toro",
+    "slug": "isaac-del-toro",
+    "kr": 320000,
+    "place": 1
+   },
+   "formCaptain": {
+    "name": "Dorian Godon",
+    "slug": "dorian-godon",
+    "kr": 0,
+    "place": 47
+   },
+   "hindsight": {
+    "name": "Isaac Del Toro",
+    "slug": "isaac-del-toro",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-suisse-2026",
+   "stageNo": 1,
+   "date": "2026-06-17",
+   "profile": "break",
+   "n": 140,
+   "rho": 0.349,
+   "top10hit": 2,
+   "randTop10": 0.714,
+   "winner": "Tadej Pogacar",
+   "winnerModelRank": 1,
+   "cov1": 0.6,
+   "cov3": 0.593,
+   "covProfile": 0.593,
+   "captain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 320000,
+    "place": 1
+   },
+   "stageCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 320000,
+    "place": 1
+   },
+   "formCaptain": {
+    "name": "Liam Slock",
+    "slug": "liam-slock",
+    "kr": 0,
+    "place": 20
+   },
+   "hindsight": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-suisse-2026",
+   "stageNo": 2,
+   "date": "2026-06-18",
+   "profile": "break",
+   "n": 136,
+   "rho": 0.355,
+   "top10hit": 4,
+   "randTop10": 0.735,
+   "winner": "Romain Gregoire",
+   "winnerModelRank": 4,
+   "cov1": 1,
+   "cov3": 0.618,
+   "covProfile": 1,
+   "captain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 114000,
+    "place": 8
+   },
+   "stageCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 114000,
+    "place": 8
+   },
+   "formCaptain": {
+    "name": "Liam Slock",
+    "slug": "liam-slock",
+    "kr": 0,
+    "place": 54
+   },
+   "hindsight": {
+    "name": "Romain Gregoire",
+    "slug": "romain-gregoire",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-suisse-2026",
+   "stageNo": 3,
+   "date": "2026-06-19",
+   "profile": "break",
+   "n": 133,
+   "rho": 0.315,
+   "top10hit": 1,
+   "randTop10": 0.752,
+   "winner": "NARVÁEZ Jhonatan",
+   "winnerModelRank": 39,
+   "cov1": 1,
+   "cov3": 0.617,
+   "covProfile": 1,
+   "captain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 127000,
+    "place": 12
+   },
+   "stageCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 127000,
+    "place": 12
+   },
+   "formCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 127000,
+    "place": 12
+   },
+   "hindsight": {
+    "name": "NARVÁEZ Jhonatan",
+    "slug": "jhonatan-narvaez",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-suisse-2026",
+   "stageNo": 4,
+   "date": "2026-06-20",
+   "profile": "itt",
+   "n": 126,
+   "rho": 0.423,
+   "top10hit": 5,
+   "randTop10": 0.794,
+   "winner": "Tadej Pogacar",
+   "winnerModelRank": 1,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 0.587,
+   "captain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 320000,
+    "place": 1
+   },
+   "stageCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 320000,
+    "place": 1
+   },
+   "formCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 320000,
+    "place": 1
+   },
+   "hindsight": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-suisse-2026",
+   "stageNo": 5,
+   "date": "2026-06-21",
+   "profile": "mountain",
+   "n": 123,
+   "rho": 0.474,
+   "top10hit": 4,
+   "randTop10": 0.813,
+   "winner": "Tadej Pogacar",
+   "winnerModelRank": 1,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 0.992,
+   "captain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 320000,
+    "place": 1
+   },
+   "stageCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 320000,
+    "place": 1
+   },
+   "formCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 320000,
+    "place": 1
+   },
+   "hindsight": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2026",
+   "stageNo": 1,
+   "date": "2026-07-04",
+   "profile": "ttt",
+   "n": 184,
+   "rho": 0.12,
+   "top10hit": 4,
+   "randTop10": 0.543,
+   "winner": "Jonas Vingegaard",
+   "winnerModelRank": 29,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 0.962,
+   "captain": {
+    "name": "Dorian Godon",
+    "slug": "dorian-godon",
+    "kr": 150000,
+    "place": 50
+   },
+   "stageCaptain": {
+    "name": "Dorian Godon",
+    "slug": "dorian-godon",
+    "kr": 150000,
+    "place": 50
+   },
+   "formCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 100000,
+    "place": 3
+   },
+   "hindsight": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 200000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2026",
+   "stageNo": 2,
+   "date": "2026-07-05",
+   "profile": "punch_steep",
+   "n": 183,
+   "rho": 0.358,
+   "top10hit": 5,
+   "randTop10": 0.546,
+   "winner": "Jonas Vingegaard",
+   "winnerModelRank": 2,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 255000,
+    "place": 2
+   },
+   "stageCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 255000,
+    "place": 2
+   },
+   "formCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 255000,
+    "place": 2
+   },
+   "hindsight": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 350000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2026",
+   "stageNo": 3,
+   "date": "2026-07-06",
+   "profile": "mountain",
+   "n": 182,
+   "rho": 0.692,
+   "top10hit": 7,
+   "randTop10": 0.549,
+   "winner": "Tadej Pogacar",
+   "winnerModelRank": 2,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 231000,
+    "place": 2
+   },
+   "stageCaptain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 231000,
+    "place": 2
+   },
+   "formCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 320000,
+    "place": 1
+   },
+   "hindsight": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2026",
+   "stageNo": 4,
+   "date": "2026-07-07",
+   "profile": "break",
+   "n": 182,
+   "rho": 0.36,
+   "top10hit": 0,
+   "randTop10": 0.549,
+   "winner": "Mads Pedersen",
+   "winnerModelRank": 77,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 0,
+    "place": 33
+   },
+   "stageCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 0,
+    "place": 33
+   },
+   "formCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 0,
+    "place": 33
+   },
+   "hindsight": {
+    "name": "Mads Pedersen",
+    "slug": "mads-pedersen",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2026",
+   "stageNo": 5,
+   "date": "2026-07-08",
+   "profile": "sprint",
+   "n": 181,
+   "rho": 0.407,
+   "top10hit": 5,
+   "randTop10": 0.552,
+   "winner": "Olav Kooij",
+   "winnerModelRank": 3,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 0,
+    "place": 21
+   },
+   "stageCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 0,
+    "place": 21
+   },
+   "formCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 0,
+    "place": 21
+   },
+   "hindsight": {
+    "name": "Olav Kooij",
+    "slug": "olav-kooij",
+    "kr": 470000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2026",
+   "stageNo": 6,
+   "date": "2026-07-09",
+   "profile": "mountain",
+   "n": 181,
+   "rho": 0.709,
+   "top10hit": 7,
+   "randTop10": 0.552,
+   "winner": "Tadej Pogacar",
+   "winnerModelRank": 2,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 231000,
+    "place": 2
+   },
+   "stageCaptain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 231000,
+    "place": 2
+   },
+   "formCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 320000,
+    "place": 1
+   },
+   "hindsight": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2026",
+   "stageNo": 7,
+   "date": "2026-07-10",
+   "profile": "sprint",
+   "n": 177,
+   "rho": 0.424,
+   "top10hit": 5,
+   "randTop10": 0.565,
+   "winner": "Tim Merlier",
+   "winnerModelRank": 4,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 0,
+    "place": 56
+   },
+   "stageCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 0,
+    "place": 56
+   },
+   "formCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 0,
+    "place": 56
+   },
+   "hindsight": {
+    "name": "Tim Merlier",
+    "slug": "tim-merlier",
+    "kr": 470000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2026",
+   "stageNo": 8,
+   "date": "2026-07-11",
+   "profile": "sprint",
+   "n": 176,
+   "rho": 0.481,
+   "top10hit": 5,
+   "randTop10": 0.568,
+   "winner": "Tim Merlier",
+   "winnerModelRank": 1,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 0,
+    "place": 49
+   },
+   "stageCaptain": {
+    "name": "Tim Merlier",
+    "slug": "tim-merlier",
+    "kr": 470000,
+    "place": 1
+   },
+   "formCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 0,
+    "place": 49
+   },
+   "hindsight": {
+    "name": "Tim Merlier",
+    "slug": "tim-merlier",
+    "kr": 470000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2026",
+   "stageNo": 9,
+   "date": "2026-07-12",
+   "profile": "break",
+   "n": 176,
+   "rho": 0.525,
+   "top10hit": 3,
+   "randTop10": 0.568,
+   "winner": "Mathieu van der Poel",
+   "winnerModelRank": 71,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 85000,
+    "place": 11
+   },
+   "stageCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 85000,
+    "place": 11
+   },
+   "formCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 85000,
+    "place": 11
+   },
+   "hindsight": {
+    "name": "Mathieu van der Poel",
+    "slug": "mathieu-van-der-poel",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2026",
+   "stageNo": 10,
+   "date": "2026-07-14",
+   "profile": "mountain",
+   "n": 176,
+   "rho": 0.75,
+   "top10hit": 8,
+   "randTop10": 0.568,
+   "winner": "Tadej Pogacar",
+   "winnerModelRank": 2,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 130000,
+    "place": 6
+   },
+   "stageCaptain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 130000,
+    "place": 6
+   },
+   "formCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 320000,
+    "place": 1
+   },
+   "hindsight": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2026",
+   "stageNo": 11,
+   "date": "2026-07-15",
+   "profile": "sprint",
+   "n": 175,
+   "rho": 0.455,
+   "top10hit": 4,
+   "randTop10": 0.571,
+   "winner": "Søren Wærenskjold",
+   "winnerModelRank": 7,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 0,
+    "place": 48
+   },
+   "stageCaptain": {
+    "name": "Tim Merlier",
+    "slug": "tim-merlier",
+    "kr": 21000,
+    "place": 15
+   },
+   "formCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 0,
+    "place": 48
+   },
+   "hindsight": {
+    "name": "Søren Wærenskjold",
+    "slug": "soren-waerenskjold",
+    "kr": 470000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2026",
+   "stageNo": 12,
+   "date": "2026-07-16",
+   "profile": "sprint",
+   "n": 174,
+   "rho": 0.349,
+   "top10hit": 6,
+   "randTop10": 0.575,
+   "winner": "Tim Merlier",
+   "winnerModelRank": 1,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 0,
+    "place": 50
+   },
+   "stageCaptain": {
+    "name": "Tim Merlier",
+    "slug": "tim-merlier",
+    "kr": 470000,
+    "place": 1
+   },
+   "formCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 0,
+    "place": 50
+   },
+   "hindsight": {
+    "name": "Tim Merlier",
+    "slug": "tim-merlier",
+    "kr": 470000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2026",
+   "stageNo": 13,
+   "date": "2026-07-17",
+   "profile": "break",
+   "n": 174,
+   "rho": 0.453,
+   "top10hit": 1,
+   "randTop10": 0.575,
+   "winner": "Mauro Schmid",
+   "winnerModelRank": 21,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 0,
+    "place": 38
+   },
+   "stageCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 0,
+    "place": 38
+   },
+   "formCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 0,
+    "place": 38
+   },
+   "hindsight": {
+    "name": "Mauro Schmid",
+    "slug": "mauro-schmid",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2026",
+   "stageNo": 14,
+   "date": "2026-07-18",
+   "profile": "mountain",
+   "n": 171,
+   "rho": 0.734,
+   "top10hit": 8,
+   "randTop10": 0.585,
+   "winner": "Tadej Pogacar",
+   "winnerModelRank": 2,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 320000,
+    "place": 1
+   },
+   "stageCaptain": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 179000,
+    "place": 4
+   },
+   "formCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 320000,
+    "place": 1
+   },
+   "hindsight": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2026",
+   "stageNo": 15,
+   "date": "2026-07-19",
+   "profile": "mountain",
+   "n": 169,
+   "rho": 0.64,
+   "top10hit": 6,
+   "randTop10": 0.592,
+   "winner": "Remco Evenepoel",
+   "winnerModelRank": 5,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 231000,
+    "place": 2
+   },
+   "stageCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 231000,
+    "place": 2
+   },
+   "formCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 231000,
+    "place": 2
+   },
+   "hindsight": {
+    "name": "Remco Evenepoel",
+    "slug": "remco-evenepoel",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2026",
+   "stageNo": 16,
+   "date": "2026-07-21",
+   "profile": "itt",
+   "n": 166,
+   "rho": 0.531,
+   "top10hit": 4,
+   "randTop10": 0.602,
+   "winner": "Remco Evenepoel",
+   "winnerModelRank": 3,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 0.964,
+   "captain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 231000,
+    "place": 2
+   },
+   "stageCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 231000,
+    "place": 2
+   },
+   "formCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 231000,
+    "place": 2
+   },
+   "hindsight": {
+    "name": "Remco Evenepoel",
+    "slug": "remco-evenepoel",
+    "kr": 320000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2026",
+   "stageNo": 17,
+   "date": "2026-07-22",
+   "profile": "sprint",
+   "n": 164,
+   "rho": 0.223,
+   "top10hit": 3,
+   "randTop10": 0.61,
+   "winner": "Jasper Philipsen",
+   "winnerModelRank": 2,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 0,
+    "place": 50
+   },
+   "stageCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 0,
+    "place": 50
+   },
+   "formCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 0,
+    "place": 50
+   },
+   "hindsight": {
+    "name": "Jasper Philipsen",
+    "slug": "jasper-philipsen",
+    "kr": 470000,
+    "place": 1
+   }
+  },
+  {
+   "raceId": "tour-de-france-2026",
+   "stageNo": 18,
+   "date": "2026-07-23",
+   "profile": "mountain",
+   "n": 164,
+   "rho": 0.703,
+   "top10hit": 4,
+   "randTop10": 0.61,
+   "winner": "Richard Carapaz",
+   "winnerModelRank": 23,
+   "cov1": 1,
+   "cov3": 1,
+   "covProfile": 1,
+   "captain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 49000,
+    "place": 13
+   },
+   "stageCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 49000,
+    "place": 13
+   },
+   "formCaptain": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 49000,
+    "place": 13
+   },
+   "hindsight": {
+    "name": "Richard Carapaz",
+    "slug": "richard-carapaz",
+    "kr": 320000,
+    "place": 1
+   }
+  }
+ ],
+ "summary": {
+  "alle": {
+   "byProfile": {
+    "sprint": {
+     "etaper": 17,
+     "forFaa": false,
+     "rho": 0.308,
+     "rhoCi": [
+      0.226,
+      0.383
+     ],
+     "top10": 3.059,
+     "medWinnerRank": 3,
+     "capModel": 92000,
+     "capStage": 3061000,
+     "capForm": 172000,
+     "capHindsight": 7990000
+    },
+    "punch": {
+     "etaper": 8,
+     "forFaa": false,
+     "rho": 0.377,
+     "rhoCi": [
+      0.223,
+      0.523
+     ],
+     "top10": 3,
+     "medWinnerRank": 17,
+     "capModel": 1222000,
+     "capStage": 1222000,
+     "capForm": 617000,
+     "capHindsight": 2800000
+    },
+    "punch_steep": {
+     "etaper": 3,
+     "forFaa": true,
+     "rho": 0.231,
+     "rhoCi": [
+      0.147,
+      0.358
+     ],
+     "top10": 3.333,
+     "medWinnerRank": 2,
+     "capModel": 693000,
+     "capStage": 693000,
+     "capForm": 693000,
+     "capHindsight": 1050000
+    },
+    "break": {
+     "etaper": 11,
+     "forFaa": false,
+     "rho": 0.356,
+     "rhoCi": [
+      0.279,
+      0.423
+     ],
+     "top10": 1.909,
+     "medWinnerRank": 51,
+     "capModel": 812000,
+     "capStage": 772000,
+     "capForm": 272000,
+     "capHindsight": 3520000
+    },
+    "mountain": {
+     "etaper": 24,
+     "forFaa": false,
+     "rho": 0.57,
+     "rhoCi": [
+      0.481,
+      0.64
+     ],
+     "top10": 4.583,
+     "medWinnerRank": 8.5,
+     "capModel": 4231000,
+     "capStage": 3895000,
+     "capForm": 4384000,
+     "capHindsight": 7680000
+    },
+    "itt": {
+     "etaper": 5,
+     "forFaa": false,
+     "rho": 0.357,
+     "rhoCi": [
+      0.246,
+      0.455
+     ],
+     "top10": 3.4,
+     "medWinnerRank": 3,
+     "capModel": 977000,
+     "capStage": 724000,
+     "capForm": 977000,
+     "capHindsight": 1600000
+    },
+    "ttt": {
+     "etaper": 1,
+     "forFaa": true,
+     "rho": 0.12,
+     "rhoCi": null,
+     "top10": 4,
+     "medWinnerRank": 29,
+     "capModel": 150000,
+     "capStage": 150000,
+     "capForm": 100000,
+     "capHindsight": 200000
+    },
+    "ALLE": {
+     "etaper": 69,
+     "forFaa": false,
+     "rho": 0.412,
+     "rhoCi": [
+      0.362,
+      0.462
+     ],
+     "top10": 3.449,
+     "medWinnerRank": 11,
+     "capModel": 8177000,
+     "capStage": 10517000,
+     "capForm": 7215000,
+     "capHindsight": 24840000
+    }
+   },
+   "byRace": {
+    "tour-de-france-2025": {
+     "etaper": 21,
+     "forFaa": false,
+     "rho": 0.401,
+     "rhoCi": [
+      0.283,
+      0.51
+     ],
+     "top10": 3.19,
+     "medWinnerRank": 25,
+     "capModel": 2242000,
+     "capStage": 2669000,
+     "capForm": 1931000,
+     "capHindsight": 7650000
+    },
+    "vuelta-a-espana-2025": {
+     "etaper": 18,
+     "forFaa": false,
+     "rho": 0.368,
+     "rhoCi": [
+      0.283,
+      0.452
+     ],
+     "top10": 2.722,
+     "medWinnerRank": 12.5,
+     "capModel": 2144000,
+     "capStage": 3574000,
+     "capForm": 2144000,
+     "capHindsight": 6300000
+    },
+    "dauphine-2026": {
+     "etaper": 7,
+     "forFaa": false,
+     "rho": 0.368,
+     "rhoCi": [
+      0.222,
+      0.512
+     ],
+     "top10": 3,
+     "medWinnerRank": 33,
+     "capModel": 677000,
+     "capStage": 340000,
+     "capForm": 142000,
+     "capHindsight": 2720000
+    },
+    "tour-de-suisse-2026": {
+     "etaper": 5,
+     "forFaa": false,
+     "rho": 0.383,
+     "rhoCi": [
+      0.337,
+      0.43
+     ],
+     "top10": 3.2,
+     "medWinnerRank": 1,
+     "capModel": 1201000,
+     "capStage": 1201000,
+     "capForm": 767000,
+     "capHindsight": 1600000
+    },
+    "tour-de-france-2026": {
+     "etaper": 18,
+     "forFaa": false,
+     "rho": 0.495,
+     "rhoCi": [
+      0.414,
+      0.577
+     ],
+     "top10": 4.722,
+     "medWinnerRank": 3,
+     "capModel": 1913000,
+     "capStage": 2733000,
+     "capForm": 2231000,
+     "capHindsight": 6570000
+    }
+   }
+  },
+  "udenTdf2026": {
+   "byProfile": {
+    "sprint": {
+     "etaper": 11,
+     "forFaa": false,
+     "rho": 0.263,
+     "rhoCi": [
+      0.154,
+      0.371
+     ],
+     "top10": 2.182,
+     "medWinnerRank": 4,
+     "capModel": 92000,
+     "capStage": 2100000,
+     "capForm": 172000,
+     "capHindsight": 5170000
+    },
+    "punch": {
+     "etaper": 8,
+     "forFaa": false,
+     "rho": 0.377,
+     "rhoCi": [
+      0.223,
+      0.523
+     ],
+     "top10": 3,
+     "medWinnerRank": 17,
+     "capModel": 1222000,
+     "capStage": 1222000,
+     "capForm": 617000,
+     "capHindsight": 2800000
+    },
+    "punch_steep": {
+     "etaper": 2,
+     "forFaa": true,
+     "rho": 0.168,
+     "rhoCi": [
+      0.147,
+      0.189
+     ],
+     "top10": 2.5,
+     "medWinnerRank": 17.5,
+     "capModel": 438000,
+     "capStage": 438000,
+     "capForm": 438000,
+     "capHindsight": 700000
+    },
+    "break": {
+     "etaper": 8,
+     "forFaa": false,
+     "rho": 0.322,
+     "rhoCi": [
+      0.228,
+      0.407
+     ],
+     "top10": 2.125,
+     "medWinnerRank": 45,
+     "capModel": 727000,
+     "capStage": 687000,
+     "capForm": 187000,
+     "capHindsight": 2560000
+    },
+    "mountain": {
+     "etaper": 18,
+     "forFaa": false,
+     "rho": 0.525,
+     "rhoCi": [
+      0.421,
+      0.608
+     ],
+     "top10": 3.889,
+     "medWinnerRank": 15,
+     "capModel": 3039000,
+     "capStage": 2844000,
+     "capForm": 2824000,
+     "capHindsight": 5760000
+    },
+    "itt": {
+     "etaper": 4,
+     "forFaa": true,
+     "rho": 0.314,
+     "rhoCi": [
+      0.22,
+      0.394
+     ],
+     "top10": 3.25,
+     "medWinnerRank": 13.5,
+     "capModel": 746000,
+     "capStage": 493000,
+     "capForm": 746000,
+     "capHindsight": 1280000
+    },
+    "ALLE": {
+     "etaper": 51,
+     "forFaa": false,
+     "rho": 0.383,
+     "rhoCi": [
+      0.326,
+      0.442
+     ],
+     "top10": 3,
+     "medWinnerRank": 16,
+     "capModel": 6264000,
+     "capStage": 7784000,
+     "capForm": 4984000,
+     "capHindsight": 18270000
+    }
+   }
+  },
+  "godDaekning": {
+   "byProfile": {
+    "sprint": {
+     "etaper": 12,
+     "forFaa": false,
+     "rho": 0.381,
+     "rhoCi": [
+      0.307,
+      0.445
+     ],
+     "top10": 3.75,
+     "medWinnerRank": 2.5,
+     "capModel": 142000,
+     "capStage": 2641000,
+     "capForm": 142000,
+     "capHindsight": 5640000
+    },
+    "punch": {
+     "etaper": 5,
+     "forFaa": false,
+     "rho": 0.49,
+     "rhoCi": [
+      0.314,
+      0.587
+     ],
+     "top10": 4,
+     "medWinnerRank": 16,
+     "capModel": 1006000,
+     "capStage": 1006000,
+     "capForm": 401000,
+     "capHindsight": 1750000
+    },
+    "punch_steep": {
+     "etaper": 2,
+     "forFaa": true,
+     "rho": 0.273,
+     "rhoCi": [
+      0.189,
+      0.358
+     ],
+     "top10": 3.5,
+     "medWinnerRank": 18,
+     "capModel": 343000,
+     "capStage": 343000,
+     "capForm": 343000,
+     "capHindsight": 700000
+    },
+    "break": {
+     "etaper": 7,
+     "forFaa": false,
+     "rho": 0.406,
+     "rhoCi": [
+      0.332,
+      0.469
+     ],
+     "top10": 1.714,
+     "medWinnerRank": 70,
+     "capModel": 145000,
+     "capStage": 105000,
+     "capForm": 145000,
+     "capHindsight": 2240000
+    },
+    "mountain": {
+     "etaper": 23,
+     "forFaa": false,
+     "rho": 0.6,
+     "rhoCi": [
+      0.541,
+      0.654
+     ],
+     "top10": 4.783,
+     "medWinnerRank": 6,
+     "capModel": 4231000,
+     "capStage": 3895000,
+     "capForm": 4064000,
+     "capHindsight": 7360000
+    },
+    "itt": {
+     "etaper": 3,
+     "forFaa": true,
+     "rho": 0.44,
+     "rhoCi": [
+      0.365,
+      0.531
+     ],
+     "top10": 4.333,
+     "medWinnerRank": 2,
+     "capModel": 871000,
+     "capStage": 618000,
+     "capForm": 871000,
+     "capHindsight": 960000
+    },
+    "ttt": {
+     "etaper": 1,
+     "forFaa": true,
+     "rho": 0.12,
+     "rhoCi": null,
+     "top10": 4,
+     "medWinnerRank": 29,
+     "capModel": 150000,
+     "capStage": 150000,
+     "capForm": 100000,
+     "capHindsight": 200000
+    },
+    "ALLE": {
+     "etaper": 53,
+     "forFaa": false,
+     "rho": 0.484,
+     "rhoCi": [
+      0.438,
+      0.529
+     ],
+     "top10": 3.981,
+     "medWinnerRank": 5,
+     "capModel": 6888000,
+     "capStage": 8758000,
+     "capForm": 6066000,
+     "capHindsight": 18850000
+    }
+   },
+   "udenTdf2026": {
+    "sprint": {
+     "etaper": 6,
+     "forFaa": false,
+     "rho": 0.372,
+     "rhoCi": [
+      0.25,
+      0.479
+     ],
+     "top10": 2.833,
+     "medWinnerRank": 2,
+     "capModel": 142000,
+     "capStage": 1680000,
+     "capForm": 142000,
+     "capHindsight": 2820000
+    },
+    "punch": {
+     "etaper": 5,
+     "forFaa": false,
+     "rho": 0.49,
+     "rhoCi": [
+      0.314,
+      0.587
+     ],
+     "top10": 4,
+     "medWinnerRank": 16,
+     "capModel": 1006000,
+     "capStage": 1006000,
+     "capForm": 401000,
+     "capHindsight": 1750000
+    },
+    "punch_steep": {
+     "etaper": 1,
+     "forFaa": true,
+     "rho": 0.189,
+     "rhoCi": null,
+     "top10": 2,
+     "medWinnerRank": 34,
+     "capModel": 88000,
+     "capStage": 88000,
+     "capForm": 88000,
+     "capHindsight": 350000
+    },
+    "break": {
+     "etaper": 4,
+     "forFaa": true,
+     "rho": 0.375,
+     "rhoCi": [
+      0.281,
+      0.47
+     ],
+     "top10": 2,
+     "medWinnerRank": 60.5,
+     "capModel": 60000,
+     "capStage": 20000,
+     "capForm": 60000,
+     "capHindsight": 1280000
+    },
+    "mountain": {
+     "etaper": 17,
+     "forFaa": false,
+     "rho": 0.564,
+     "rhoCi": [
+      0.498,
+      0.624
+     ],
+     "top10": 4.118,
+     "medWinnerRank": 14,
+     "capModel": 3039000,
+     "capStage": 2844000,
+     "capForm": 2504000,
+     "capHindsight": 5440000
+    },
+    "itt": {
+     "etaper": 2,
+     "forFaa": true,
+     "rho": 0.394,
+     "rhoCi": [
+      0.365,
+      0.423
+     ],
+     "top10": 4.5,
+     "medWinnerRank": 1.5,
+     "capModel": 640000,
+     "capStage": 387000,
+     "capForm": 640000,
+     "capHindsight": 640000
+    },
+    "ALLE": {
+     "etaper": 35,
+     "forFaa": false,
+     "rho": 0.478,
+     "rhoCi": [
+      0.421,
+      0.535
+     ],
+     "top10": 3.6,
+     "medWinnerRank": 11,
+     "capModel": 4975000,
+     "capStage": 6025000,
+     "capForm": 3835000,
+     "capHindsight": 12280000
+    }
+   }
+  }
+ },
+ "calibrationTdf2026": {
+  "variants": [
+   {
+    "variant": "A buildWeb-bundter + holdet",
+    "etaper": 18,
+    "rho": 0.495,
+    "rhoCi": [
+     0.412,
+     0.578
+    ],
+    "top10": 4.5,
+    "medWinnerRank": 3.5,
+    "capModel": 1913000,
+    "capStage": 2733000,
+    "capForm": 2231000,
+    "capHindsight": 6570000
+   },
+   {
+    "variant": "B ny form + holdet + GC",
+    "etaper": 18,
+    "rho": 0.498,
+    "rhoCi": [
+     0.414,
+     0.582
+    ],
+    "top10": 4.722,
+    "medWinnerRank": 3,
+    "capModel": 1913000,
+    "capStage": 2733000,
+    "capForm": 2231000,
+    "capHindsight": 6570000
+   },
+   {
+    "variant": "C ny form + neutralt + GC",
+    "etaper": 18,
+    "rho": 0.495,
+    "rhoCi": [
+     0.414,
+     0.577
+    ],
+    "top10": 4.722,
+    "medWinnerRank": 3,
+    "capModel": 1913000,
+    "capStage": 2733000,
+    "capForm": 2231000,
+    "capHindsight": 6570000
+   },
+   {
+    "variant": "D ny form + neutralt (hovedkørsel)",
+    "etaper": 18,
+    "rho": 0.495,
+    "rhoCi": [
+     0.414,
+     0.577
+    ],
+    "top10": 4.722,
+    "medWinnerRank": 3,
+    "capModel": 1913000,
+    "capStage": 2733000,
+    "capForm": 2231000,
+    "capHindsight": 6570000
+   }
+  ],
+  "byProfile": {
+   "A": {
+    "sprint": {
+     "etaper": 6,
+     "rho": 0.392
+    },
+    "punch_steep": {
+     "etaper": 1,
+     "rho": 0.346
+    },
+    "break": {
+     "etaper": 3,
+     "rho": 0.447
+    },
+    "mountain": {
+     "etaper": 6,
+     "rho": 0.706
+    },
+    "itt": {
+     "etaper": 1,
+     "rho": 0.523
+    },
+    "ttt": {
+     "etaper": 1,
+     "rho": 0.114
+    },
+    "ALLE": {
+     "etaper": 18,
+     "rho": 0.495
+    }
+   },
+   "B": {
+    "sprint": {
+     "etaper": 6,
+     "rho": 0.389
+    },
+    "punch_steep": {
+     "etaper": 1,
+     "rho": 0.353
+    },
+    "break": {
+     "etaper": 3,
+     "rho": 0.449
+    },
+    "mountain": {
+     "etaper": 6,
+     "rho": 0.714
+    },
+    "itt": {
+     "etaper": 1,
+     "rho": 0.531
+    },
+    "ttt": {
+     "etaper": 1,
+     "rho": 0.111
+    },
+    "ALLE": {
+     "etaper": 18,
+     "rho": 0.498
+    }
+   },
+   "C": {
+    "sprint": {
+     "etaper": 6,
+     "rho": 0.39
+    },
+    "punch_steep": {
+     "etaper": 1,
+     "rho": 0.358
+    },
+    "break": {
+     "etaper": 3,
+     "rho": 0.446
+    },
+    "mountain": {
+     "etaper": 6,
+     "rho": 0.705
+    },
+    "itt": {
+     "etaper": 1,
+     "rho": 0.531
+    },
+    "ttt": {
+     "etaper": 1,
+     "rho": 0.12
+    },
+    "ALLE": {
+     "etaper": 18,
+     "rho": 0.495
+    }
+   },
+   "D": {
+    "sprint": {
+     "etaper": 6,
+     "rho": 0.39
+    },
+    "punch_steep": {
+     "etaper": 1,
+     "rho": 0.358
+    },
+    "break": {
+     "etaper": 3,
+     "rho": 0.446
+    },
+    "mountain": {
+     "etaper": 6,
+     "rho": 0.705
+    },
+    "itt": {
+     "etaper": 1,
+     "rho": 0.531
+    },
+    "ttt": {
+     "etaper": 1,
+     "rho": 0.12
+    },
+    "ALLE": {
+     "etaper": 18,
+     "rho": 0.495
+    }
+   }
+  },
+  "perStage": [
+   {
+    "N": 1,
+    "profil": "ttt",
+    "A": 0.114,
+    "B": 0.111,
+    "C": 0.12,
+    "D": 0.12,
+    "capA": "Dorian Godon",
+    "capB": "Dorian Godon",
+    "capC": "Dorian Godon"
+   },
+   {
+    "N": 2,
+    "profil": "punch_steep",
+    "A": 0.346,
+    "B": 0.353,
+    "C": 0.358,
+    "D": 0.358,
+    "capA": "Tadej Pogacar",
+    "capB": "Tadej Pogacar",
+    "capC": "Tadej Pogacar"
+   },
+   {
+    "N": 3,
+    "profil": "mountain",
+    "A": 0.698,
+    "B": 0.706,
+    "C": 0.692,
+    "D": 0.692,
+    "capA": "Jonas Vingegaard",
+    "capB": "Jonas Vingegaard",
+    "capC": "Jonas Vingegaard"
+   },
+   {
+    "N": 4,
+    "profil": "break",
+    "A": 0.341,
+    "B": 0.364,
+    "C": 0.36,
+    "D": 0.36,
+    "capA": "Tadej Pogacar",
+    "capB": "Tadej Pogacar",
+    "capC": "Tadej Pogacar"
+   },
+   {
+    "N": 5,
+    "profil": "sprint",
+    "A": 0.415,
+    "B": 0.411,
+    "C": 0.407,
+    "D": 0.407,
+    "capA": "Tadej Pogacar",
+    "capB": "Tadej Pogacar",
+    "capC": "Tadej Pogacar"
+   },
+   {
+    "N": 6,
+    "profil": "mountain",
+    "A": 0.704,
+    "B": 0.719,
+    "C": 0.709,
+    "D": 0.709,
+    "capA": "Jonas Vingegaard",
+    "capB": "Jonas Vingegaard",
+    "capC": "Jonas Vingegaard"
+   },
+   {
+    "N": 7,
+    "profil": "sprint",
+    "A": 0.433,
+    "B": 0.426,
+    "C": 0.424,
+    "D": 0.424,
+    "capA": "Tadej Pogacar",
+    "capB": "Tadej Pogacar",
+    "capC": "Tadej Pogacar"
+   },
+   {
+    "N": 8,
+    "profil": "sprint",
+    "A": 0.475,
+    "B": 0.485,
+    "C": 0.481,
+    "D": 0.481,
+    "capA": "Tadej Pogacar",
+    "capB": "Tadej Pogacar",
+    "capC": "Tadej Pogacar"
+   },
+   {
+    "N": 9,
+    "profil": "break",
+    "A": 0.536,
+    "B": 0.526,
+    "C": 0.525,
+    "D": 0.525,
+    "capA": "Tadej Pogacar",
+    "capB": "Tadej Pogacar",
+    "capC": "Tadej Pogacar"
+   },
+   {
+    "N": 10,
+    "profil": "mountain",
+    "A": 0.746,
+    "B": 0.753,
+    "C": 0.75,
+    "D": 0.75,
+    "capA": "Jonas Vingegaard",
+    "capB": "Jonas Vingegaard",
+    "capC": "Jonas Vingegaard"
+   },
+   {
+    "N": 11,
+    "profil": "sprint",
+    "A": 0.453,
+    "B": 0.451,
+    "C": 0.455,
+    "D": 0.455,
+    "capA": "Tadej Pogacar",
+    "capB": "Tadej Pogacar",
+    "capC": "Tadej Pogacar"
+   },
+   {
+    "N": 12,
+    "profil": "sprint",
+    "A": 0.367,
+    "B": 0.349,
+    "C": 0.349,
+    "D": 0.349,
+    "capA": "Tadej Pogacar",
+    "capB": "Tadej Pogacar",
+    "capC": "Tadej Pogacar"
+   },
+   {
+    "N": 13,
+    "profil": "break",
+    "A": 0.463,
+    "B": 0.457,
+    "C": 0.453,
+    "D": 0.453,
+    "capA": "Tadej Pogacar",
+    "capB": "Tadej Pogacar",
+    "capC": "Tadej Pogacar"
+   },
+   {
+    "N": 14,
+    "profil": "mountain",
+    "A": 0.735,
+    "B": 0.745,
+    "C": 0.734,
+    "D": 0.734,
+    "capA": "Tadej Pogacar",
+    "capB": "Tadej Pogacar",
+    "capC": "Tadej Pogacar"
+   },
+   {
+    "N": 15,
+    "profil": "mountain",
+    "A": 0.649,
+    "B": 0.656,
+    "C": 0.64,
+    "D": 0.64,
+    "capA": "Tadej Pogacar",
+    "capB": "Tadej Pogacar",
+    "capC": "Tadej Pogacar"
+   },
+   {
+    "N": 16,
+    "profil": "itt",
+    "A": 0.523,
+    "B": 0.531,
+    "C": 0.531,
+    "D": 0.531,
+    "capA": "Tadej Pogacar",
+    "capB": "Tadej Pogacar",
+    "capC": "Tadej Pogacar"
+   },
+   {
+    "N": 17,
+    "profil": "sprint",
+    "A": 0.207,
+    "B": 0.211,
+    "C": 0.223,
+    "D": 0.223,
+    "capA": "Tadej Pogacar",
+    "capB": "Tadej Pogacar",
+    "capC": "Tadej Pogacar"
+   },
+   {
+    "N": 18,
+    "profil": "mountain",
+    "A": 0.705,
+    "B": 0.705,
+    "C": 0.703,
+    "D": 0.703,
+    "capA": "Tadej Pogacar",
+    "capB": "Tadej Pogacar",
+    "capC": "Tadej Pogacar"
+   }
+  ],
+  "parityVsBacktest": {
+   "note": "A kobler via koblingstabellen; npm run backtest via revisionens navnematcher. legacy = A med backtest.ts' koblingsudfald efterlignet (skal være identisk på alle etaper).",
+   "identicalStages": 15,
+   "of": 18,
+   "diffs": [
+    {
+     "N": 1,
+     "profil": "ttt",
+     "rhoMulti": 0.114,
+     "rhoBacktest": 0.11,
+     "n": 184,
+     "nBacktest": 183,
+     "top10": 4,
+     "top10Backtest": 4,
+     "winnerRank": 32,
+     "winnerRankBacktest": 31,
+     "captain": "Dorian Godon",
+     "captainBacktest": "Dorian Godon",
+     "identical": false
+    },
+    {
+     "N": 2,
+     "profil": "punch_steep",
+     "rhoMulti": 0.346,
+     "rhoBacktest": 0.347,
+     "n": 183,
+     "nBacktest": 182,
+     "top10": 5,
+     "top10Backtest": 5,
+     "winnerRank": 2,
+     "winnerRankBacktest": 2,
+     "captain": "Tadej Pogacar",
+     "captainBacktest": "Tadej Pogacar",
+     "identical": false
+    },
+    {
+     "N": 3,
+     "profil": "mountain",
+     "rhoMulti": 0.698,
+     "rhoBacktest": 0.696,
+     "n": 182,
+     "nBacktest": 181,
+     "top10": 7,
+     "top10Backtest": 7,
+     "winnerRank": 2,
+     "winnerRankBacktest": 2,
+     "captain": "Jonas Vingegaard",
+     "captainBacktest": "Jonas Vingegaard",
+     "identical": false
+    }
+   ],
+   "legacyUnmatched": [
+    {
+     "N": 1,
+     "riders": [
+      "felix-grossschartner"
+     ]
+    },
+    {
+     "N": 2,
+     "riders": [
+      "felix-grossschartner"
+     ]
+    },
+    {
+     "N": 3,
+     "riders": [
+      "felix-grossschartner"
+     ]
+    }
+   ],
+   "legacyIdenticalStages": 18,
+   "legacyDiffs": []
+  },
+  "ruleKrVsDelta": {
+   "perStage": [
+    {
+     "N": 1,
+     "profil": "ttt",
+     "n": 184,
+     "pearson": 0.944,
+     "spearman": 0.988,
+     "meanResidual": 3478,
+     "captain": "Dorian Godon",
+     "captainKr": 150000,
+     "captainDelta": 150000,
+     "captainResidual": 0
+    },
+    {
+     "N": 2,
+     "profil": "punch_steep",
+     "n": 183,
+     "pearson": 0.842,
+     "spearman": 0.489,
+     "meanResidual": -21574,
+     "captain": "Tadej Pogacar",
+     "captainKr": 255000,
+     "captainDelta": 408000,
+     "captainResidual": 153000
+    },
+    {
+     "N": 3,
+     "profil": "mountain",
+     "n": 182,
+     "pearson": 0.859,
+     "spearman": 0.506,
+     "meanResidual": -44324,
+     "captain": "Jonas Vingegaard",
+     "captainKr": 231000,
+     "captainDelta": 348000,
+     "captainResidual": 117000
+    },
+    {
+     "N": 4,
+     "profil": "break",
+     "n": 182,
+     "pearson": 0.944,
+     "spearman": 0.554,
+     "meanResidual": -29192,
+     "captain": "Tadej Pogacar",
+     "captainKr": 0,
+     "captainDelta": 34000,
+     "captainResidual": 34000
+    },
+    {
+     "N": 5,
+     "profil": "sprint",
+     "n": 181,
+     "pearson": 0.932,
+     "spearman": 0.652,
+     "meanResidual": 5751,
+     "captain": "Tadej Pogacar",
+     "captainKr": 0,
+     "captainDelta": 70000,
+     "captainResidual": 70000
+    },
+    {
+     "N": 6,
+     "profil": "mountain",
+     "n": 181,
+     "pearson": 0.942,
+     "spearman": 0.573,
+     "meanResidual": -66431,
+     "captain": "Jonas Vingegaard",
+     "captainKr": 231000,
+     "captainDelta": 369000,
+     "captainResidual": 138000
+    },
+    {
+     "N": 9,
+     "profil": "break",
+     "n": 176,
+     "pearson": 0.858,
+     "spearman": 0.539,
+     "meanResidual": -34602,
+     "captain": "Tadej Pogacar",
+     "captainKr": 85000,
+     "captainDelta": 256000,
+     "captainResidual": 171000
+    },
+    {
+     "N": 10,
+     "profil": "mountain",
+     "n": 176,
+     "pearson": 0.931,
+     "spearman": 0.658,
+     "meanResidual": -62540,
+     "captain": "Jonas Vingegaard",
+     "captainKr": 130000,
+     "captainDelta": 236000,
+     "captainResidual": 106000
+    },
+    {
+     "N": 11,
+     "profil": "sprint",
+     "n": 175,
+     "pearson": 0.931,
+     "spearman": 0.702,
+     "meanResidual": 8623,
+     "captain": "Tadej Pogacar",
+     "captainKr": 0,
+     "captainDelta": 150000,
+     "captainResidual": 150000
+    },
+    {
+     "N": 12,
+     "profil": "sprint",
+     "n": 174,
+     "pearson": 0.935,
+     "spearman": 0.669,
+     "meanResidual": 6879,
+     "captain": "Tadej Pogacar",
+     "captainKr": 0,
+     "captainDelta": 150000,
+     "captainResidual": 150000
+    },
+    {
+     "N": 13,
+     "profil": "break",
+     "n": 174,
+     "pearson": 0.884,
+     "spearman": 0.564,
+     "meanResidual": -28845,
+     "captain": "Tadej Pogacar",
+     "captainKr": 0,
+     "captainDelta": 129000,
+     "captainResidual": 129000
+    },
+    {
+     "N": 14,
+     "profil": "mountain",
+     "n": 171,
+     "pearson": 0.933,
+     "spearman": 0.627,
+     "meanResidual": -63754,
+     "captain": "Tadej Pogacar",
+     "captainKr": 320000,
+     "captainDelta": 530000,
+     "captainResidual": 210000
+    },
+    {
+     "N": 15,
+     "profil": "mountain",
+     "n": 169,
+     "pearson": 0.938,
+     "spearman": 0.529,
+     "meanResidual": -58615,
+     "captain": "Tadej Pogacar",
+     "captainKr": 231000,
+     "captainDelta": 446000,
+     "captainResidual": 215000
+    },
+    {
+     "N": 16,
+     "profil": "itt",
+     "n": 166,
+     "pearson": 0.958,
+     "spearman": 0.697,
+     "meanResidual": -9464,
+     "captain": "Tadej Pogacar",
+     "captainKr": 231000,
+     "captainDelta": 390000,
+     "captainResidual": 159000
+    },
+    {
+     "N": 17,
+     "profil": "sprint",
+     "n": 164,
+     "pearson": 0.905,
+     "spearman": 0.648,
+     "meanResidual": -13262,
+     "captain": "Tadej Pogacar",
+     "captainKr": 0,
+     "captainDelta": 126000,
+     "captainResidual": 126000
+    },
+    {
+     "N": 18,
+     "profil": "mountain",
+     "n": 164,
+     "pearson": 0.9,
+     "spearman": 0.574,
+     "meanResidual": -48896,
+     "captain": "Tadej Pogacar",
+     "captainKr": 49000,
+     "captainDelta": 190000,
+     "captainResidual": 141000
+    }
+   ],
+   "captainKrSum": 1913000,
+   "captainDeltaSum": 3982000
+  }
+ }
+}

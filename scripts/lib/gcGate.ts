@@ -39,7 +39,27 @@ export interface GcSelection {
 
 interface ModelRider { key: string; form: number; fit: Record<string, number> }
 
+/** TdF 2026-etapefilerne i pcsDir (filnavn-orden efter etapenummer) → gaten. */
 export function selectActualGc(pcsDir: string, riders: ModelRider[], map: RiderMapIndex | null): GcSelection {
+  const files: GcStageFile[] = [];
+  const stageFiles = readdirSync(pcsDir)
+    .map((x) => x.match(/^tour-de-france-2026-stage-(\d+)\.json$/))
+    .filter(Boolean)
+    .sort((a, b) => Number(a![1]) - Number(b![1]));
+  for (const sf of stageFiles) {
+    let j: any; try { j = JSON.parse(readFileSync(join(pcsDir, sf![0]), 'utf8')); } catch { continue; }
+    files.push({ stageNo: Number(sf![1]), file: sf![0], json: j });
+  }
+  return selectActualGcFrom(files, riders, map);
+}
+
+/** Én etapefil til gaten (allerede parset). */
+export interface GcStageFile { stageNo: number; file: string; json: any }
+
+/** Selve gaten på allerede indlæste etapefiler (stigende etapenummer). Delt af
+ *  buildWeb/valideringen (via selectActualGc) og backtest:multi (som kun giver
+ *  etaper FØR den forudsagte — no-lookahead). */
+export function selectActualGcFrom(files: GcStageFile[], riders: ModelRider[], map: RiderMapIndex | null): GcSelection {
   const gcStrengthKeys = riders
     .map((r) => ({ key: r.key, s: r.form + EV_BETA * (0.7 * (r.fit['mountain'] || 0) + 0.3 * (r.fit['itt'] || 0)) }))
     .sort((a, b) => b.s - a.s)
@@ -59,20 +79,16 @@ export function selectActualGc(pcsDir: string, riders: ModelRider[], map: RiderM
     if (hit && map) fuzzyNames.push(`"${name}" → "${hit.key}"`);
     return hit ? hit.key : null;
   };
-  const stageFiles = readdirSync(pcsDir)
-    .map((x) => x.match(/^tour-de-france-2026-stage-(\d+)\.json$/))
-    .filter(Boolean)
-    .sort((a, b) => Number(a![1]) - Number(b![1]));
   const top6 = modelTop(6), top15 = modelTop(15);
   let acceptedLeaderKey: string | null = null;
   let accepted: GcSelection['accepted'] = null;
   const verdicts: GcVerdict[] = [];
-  for (const sf of stageFiles) {
-    let j: any; try { j = JSON.parse(readFileSync(join(pcsDir, sf![0]), 'utf8')); } catch { continue; }
-    const stageNo = Number(sf![1]);
+  for (const sf of files) {
+    const j = sf.json;
+    const stageNo = sf.stageNo;
     const hasResults = Array.isArray(j.results) && j.results.some((r: any) => r.rank != null);
     if (!Array.isArray(j.gc) || !j.gc.length) {
-      if (hasResults) verdicts.push({ stageNo, file: sf![0], status: 'mangler', reason: j.gcSource ? String(j.gcSource) : (('gc' in j) ? 'gc = null' : 'ingen gc-felt (ældre snippet)'), leaderName: null, mirrorsStage: false, gc: null });
+      if (hasResults) verdicts.push({ stageNo, file: sf.file, status: 'mangler', reason: j.gcSource ? String(j.gcSource) : (('gc' in j) ? 'gc = null' : 'ingen gc-felt (ældre snippet)'), leaderName: null, mirrorsStage: false, gc: null });
       continue;
     }
     const leaderKey = matchKey(j.gc[0].name);
@@ -82,7 +98,7 @@ export function selectActualGc(pcsDir: string, riders: ModelRider[], map: RiderM
     const gcTop = j.gc.slice(0, 10).map((g: any) => nameKey(g.name));
     const mirrorsStage = gcTop.length >= 5 && gcTop.every((k: string, i: number) => k === stageTop[i]);
     const looksLikeStageResult = leaderKey != null && winnerKey != null && leaderKey === winnerKey && acceptedLeaderKey != null && leaderKey !== acceptedLeaderKey;
-    const base = { stageNo, file: sf![0], leaderName: j.gc[0].name, mirrorsStage, gc: j.gc };
+    const base = { stageNo, file: sf.file, leaderName: j.gc[0].name, mirrorsStage, gc: j.gc };
     if (!leaderKey || !top6.has(leaderKey) || overlap < 2) {
       verdicts.push({ ...base, status: 'afvist', reason: `leder "${j.gc[0].name}" er ikke en troværdig GC-leder (${overlap}/5 af top-5 blandt modellens GC-favoritter)` });
       continue;
