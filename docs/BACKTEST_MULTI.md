@@ -40,10 +40,17 @@ percentil-bootstrap (2000 træk) af ρ-gennemsnittet over etaper.
 (RULES.md), for den del der kan regnes ud fra vores data:
 etapeplacering 1–15 + målpoint × 3.000 (motorens pointskala) + holdbonus
 (hold 1/2/3 → 60/30/20k) / TTT-holdplads 1–5 + DNF −50k / DNS −100k.
-**IKKE med:** sammenlagt (GC 1–10), trøjer, sen ankomst (−3k/min),
-mellemspurter/KOM undervejs, mest angrebsivrige — etapefilerne har ingen
-tidsafstande, ingen klassementer (kun 4 TdF 2026-etaper har `gc`) og ingen
-trøjebærere. Kaptajner:
+Det er **etapedelen** og findes for alle etaper. Har etapefilen flere felter
+(løb hentet med "Hent helt løb", `fixtures/pcs-history`), lægges resten til:
+sammenlagt 1–10 + gul, point-/bjerg-/ungdomstrøje, dagens spurt-/bjergpoint
+(klassementet efter etapen minus dagen før; erstatter de skønnede målpoint), sen
+ankomst, mest angrebsivrige og faktisk holdrangering på holdtidskørsler.
+Trøjebæreren er **udledt**: lederen, medmindre han bærer en højere trøje
+(gul > point > bjerg > ungdom), så den næste. Dækning pr. etape: `fuld`
+(klassement + trøjer + dagens point + sen ankomst), `delvis` eller `etapedel`;
+`stageKr`/`stageOnly` i artefaktet er altid kun etapedelen og er det
+sammenlignelige tal på tværs af løb. Felterne bruges kun til at **måle**, aldrig
+i forudsigelsen. Kaptajner:
 - *etape-kaptajn* = max expΔ (etape-kanalen — det regel-kr måler; den fair sammenligning)
 - *fladens kaptajn* = max expΔ + GC + trøjer (straffes systematisk af regel-kr,
   fordi GC-indkomsten mangler: Pogačar som kaptajn på en sprintetape = 0 regel-kr)
@@ -74,6 +81,12 @@ Kun god dækning: ALLE 53 etaper ρ 0,48 (0,44–0,53); uden TdF 2026 35 etaper
 · fladens kaptajn 8,2 mio · stærkeste form 7,2 mio · bagklogskab 24,8 mio
 (uden TdF 2026: 7,8 / 6,3 / 5,0 / 18,3 mio). Fuld tabel pr. løb/etape i
 `artifacts/backtest-multi.json`.
+
+**Dækning i dag: 0 etaper fuld regel-kr · 3 delvis · 66 kun etapedelen.** Med
+klassementet fra TdF 2026 E14, E17 og E18 bliver summen 10,8 / 8,6 / 7,6 / 25,0
+mio (etape-kaptajn / fladens / stærkeste form / bagklogskab); tallene ovenfor er
+etapedelen og er uændrede. E8 har også et `gc`-felt, men det er en forkert tabel
+uden kilde (`KNOWN_GAPS`) og tælles ikke med.
 
 ## Feltgrundlag: hvad motoren bruger holdet-snapshottet til
 
@@ -121,6 +134,10 @@ Regel-kr er altså en god rangering af etape-udbyttet, men et **gulv**, ikke et
 estimat, for en klassementsrytters dagsvækst.
 
 ## Datakrav til et "helt løb"-scrape (brief til PCS-bogmærket)
+
+*Bygget som bogmærket "Hent helt løb" (README). Ikke med: `jerseyWearers` direkte
+fra siden (udledes) og endagsløb. Fangsten af de nye felter er endnu ikke prøvet
+på rigtige PCS-sider — se diagnosen ved første løb.*
 
 Pr. etape (én JSON pr. etape, som i dag `{race, stage, results, …}` + nedenstående):
 

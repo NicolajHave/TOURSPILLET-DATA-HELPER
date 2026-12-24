@@ -1,5 +1,5 @@
 {
- "description": "Flerløbs-backtest (npm run backtest:multi): motoren no-lookahead pr. etape på alle løb i fixtures/pcs. Hovedkørsel = neutralt felt (startliste, pris/ejerandel 0), form fra alle resultater før etapens dato, ingen faktisk GC. Regel-kr = etapeplacering+målpoint+holdbonus/TTT-hold+udgået-straf (UDEN klassement, trøjer, sen ankomst). Deterministisk — grundlinje ved modelændringer.",
+ "description": "Flerløbs-backtest (npm run backtest:multi): motoren no-lookahead pr. etape på alle løb i fixtures/pcs. Hovedkørsel = neutralt felt (startliste, pris/ejerandel 0), form fra alle resultater før etapens dato, ingen faktisk GC. Regel-kr = etapeplacering+målpoint+holdbonus/TTT-hold+udgået-straf, plus klassement, trøjer, dagens point og sen ankomst på de etaper, hvor etapefilen har felterne (ruleCoverage). Deterministisk — grundlinje ved modelændringer.",
  "method": {
   "rho": "Spearman(afrundet expΔ, −placering) over feltet i etapens resultatliste; ikke-fuldførte = sidstepladsen (som scripts/backtest.ts)",
   "ci": "percentil-bootstrap (2000 træk, seedet) af ρ-gennemsnittet over etaper; intet interval ved < 2 etaper",
@@ -14,13 +14,110 @@
    "TTT holdplads 1-5",
    "DNF −50k / DNS −100k (OTL/DSQ som DNF)"
   ],
-  "ruleKrMissing": [
-   "sammenlagt (GC 1-10)",
-   "trøjer",
-   "sen ankomst (−3k/min)",
-   "mellemspurter/KOM-point undervejs",
-   "mest angrebsivrige"
-  ]
+  "ruleKrWhenPresent": [
+   "sammenlagt 1-10 + gul trøje",
+   "point-/bjerg-/ungdomstrøje (udledt bærer)",
+   "dagens spurt-/bjergpoint (erstatter målpoint)",
+   "sen ankomst (−3k/min, maks −90k)",
+   "mest angrebsivrige",
+   "faktisk holdrangering på TTT"
+  ],
+  "ruleCoverage": "fuld = klassement + trøjer + dagens point + sen ankomst; delvis = nogle af dem; etapedel = kun ruleKrIncluded. kr = med de dele, der findes; stageKr/stageOnly = kun etapedelen, sammenlignelig på alle etaper."
+ },
+ "ruleKrCoverage": {
+  "fuld": 0,
+  "delvis": 3,
+  "etapedel": 66,
+  "etaperMedEkstraFelter": [
+   {
+    "raceId": "tour-de-france-2026",
+    "stageNo": 14,
+    "daekning": "delvis",
+    "dele": [
+     "klassement"
+    ],
+    "fladensKaptajn": {
+     "navn": "Tadej Pogacar",
+     "etapedel": 320000,
+     "regelKr": 445000
+    },
+    "etapeKaptajn": {
+     "navn": "Jonas Vingegaard",
+     "etapedel": 179000,
+     "regelKr": 249000
+    },
+    "staerkesteForm": {
+     "navn": "Tadej Pogacar",
+     "etapedel": 320000,
+     "regelKr": 445000
+    },
+    "bagklogskab": {
+     "navn": "Tadej Pogacar",
+     "etapedel": 320000,
+     "regelKr": 445000,
+     "etapedelNavn": "Tadej Pogacar"
+    }
+   },
+   {
+    "raceId": "tour-de-france-2026",
+    "stageNo": 17,
+    "daekning": "delvis",
+    "dele": [
+     "klassement"
+    ],
+    "fladensKaptajn": {
+     "navn": "Tadej Pogacar",
+     "etapedel": 0,
+     "regelKr": 125000
+    },
+    "etapeKaptajn": {
+     "navn": "Tadej Pogacar",
+     "etapedel": 0,
+     "regelKr": 125000
+    },
+    "staerkesteForm": {
+     "navn": "Tadej Pogacar",
+     "etapedel": 0,
+     "regelKr": 125000
+    },
+    "bagklogskab": {
+     "navn": "Jasper Philipsen",
+     "etapedel": 470000,
+     "regelKr": 470000,
+     "etapedelNavn": "Jasper Philipsen"
+    }
+   },
+   {
+    "raceId": "tour-de-france-2026",
+    "stageNo": 18,
+    "daekning": "delvis",
+    "dele": [
+     "klassement"
+    ],
+    "fladensKaptajn": {
+     "navn": "Tadej Pogacar",
+     "etapedel": 49000,
+     "regelKr": 174000
+    },
+    "etapeKaptajn": {
+     "navn": "Tadej Pogacar",
+     "etapedel": 49000,
+     "regelKr": 174000
+    },
+    "staerkesteForm": {
+     "navn": "Tadej Pogacar",
+     "etapedel": 49000,
+     "regelKr": 174000
+    },
+    "bagklogskab": {
+     "navn": "Richard Carapaz",
+     "etapedel": 320000,
+     "regelKr": 330000,
+     "etapedelNavn": "Richard Carapaz"
+    }
+   }
+  ],
+  "udeladteHistorikEtaper": []
  },
  "stages": [
   {
@@ -41,26 +138,39 @@
     "name": "Quinn Simmons",
     "slug": "quinn-simmons",
     "kr": 0,
+    "stageKr": 0,
     "place": 142
    },
    "stageCaptain": {
     "name": "Quinn Simmons",
     "slug": "quinn-simmons",
     "kr": 0,
+    "stageKr": 0,
     "place": 142
    },
    "formCaptain": {
     "name": "Quinn Simmons",
     "slug": "quinn-simmons",
     "kr": 0,
+    "stageKr": 0,
     "place": 142
    },
    "hindsight": {
     "name": "Jasper Philipsen",
     "slug": "jasper-philipsen",
     "kr": 470000,
+    "stageKr": 470000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Jasper Philipsen",
+    "slug": "jasper-philipsen",
+    "kr": 470000,
+    "stageKr": 470000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-france-2025",
@@ -80,26 +190,39 @@
     "name": "Quinn Simmons",
     "slug": "quinn-simmons",
     "kr": 0,
+    "stageKr": 0,
     "place": 108
    },
    "stageCaptain": {
     "name": "Quinn Simmons",
     "slug": "quinn-simmons",
     "kr": 0,
+    "stageKr": 0,
     "place": 108
    },
    "formCaptain": {
     "name": "Quinn Simmons",
     "slug": "quinn-simmons",
     "kr": 0,
+    "stageKr": 0,
     "place": 108
    },
    "hindsight": {
     "name": "Mathieu van der Poel",
     "slug": "mathieu-van-der-poel",
     "kr": 350000,
+    "stageKr": 350000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Mathieu van der Poel",
+    "slug": "mathieu-van-der-poel",
+    "kr": 350000,
+    "stageKr": 350000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-france-2025",
@@ -119,26 +242,39 @@
     "name": "Jasper Philipsen",
     "slug": "jasper-philipsen",
     "kr": -50000,
+    "stageKr": -50000,
     "place": "DNF"
    },
    "stageCaptain": {
     "name": "Jasper Philipsen",
     "slug": "jasper-philipsen",
     "kr": -50000,
+    "stageKr": -50000,
     "place": "DNF"
    },
    "formCaptain": {
     "name": "Quinn Simmons",
     "slug": "quinn-simmons",
     "kr": 30000,
+    "stageKr": 30000,
     "place": 128
    },
    "hindsight": {
     "name": "Tim Merlier",
     "slug": "tim-merlier",
     "kr": 470000,
+    "stageKr": 470000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Tim Merlier",
+    "slug": "tim-merlier",
+    "kr": 470000,
+    "stageKr": 470000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-france-2025",
@@ -158,26 +294,39 @@
     "name": "Mathieu van der Poel",
     "slug": "mathieu-van-der-poel",
     "kr": 255000,
+    "stageKr": 255000,
     "place": 2
    },
    "stageCaptain": {
     "name": "Mathieu van der Poel",
     "slug": "mathieu-van-der-poel",
     "kr": 255000,
+    "stageKr": 255000,
     "place": 2
    },
    "formCaptain": {
     "name": "Quinn Simmons",
     "slug": "quinn-simmons",
     "kr": 0,
+    "stageKr": 0,
     "place": 70
    },
    "hindsight": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 350000,
+    "stageKr": 350000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 350000,
+    "stageKr": 350000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-france-2025",
@@ -197,26 +346,39 @@
     "name": "Quinn Simmons",
     "slug": "quinn-simmons",
     "kr": 0,
+    "stageKr": 0,
     "place": 145
    },
    "stageCaptain": {
     "name": "Quinn Simmons",
     "slug": "quinn-simmons",
     "kr": 0,
+    "stageKr": 0,
     "place": 145
    },
    "formCaptain": {
     "name": "Quinn Simmons",
     "slug": "quinn-simmons",
     "kr": 0,
+    "stageKr": 0,
     "place": 145
    },
    "hindsight": {
     "name": "Remco Evenepoel",
     "slug": "remco-evenepoel",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Remco Evenepoel",
+    "slug": "remco-evenepoel",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-france-2025",
@@ -236,26 +398,39 @@
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 112000,
+    "stageKr": 112000,
     "place": 9
    },
    "stageCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 112000,
+    "stageKr": 112000,
     "place": 9
    },
    "formCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 112000,
+    "stageKr": 112000,
     "place": 9
    },
    "hindsight": {
     "name": "Ben Healy",
     "slug": "ben-healy",
     "kr": 350000,
+    "stageKr": 350000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Ben Healy",
+    "slug": "ben-healy",
+    "kr": 350000,
+    "stageKr": 350000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-france-2025",
@@ -275,26 +450,39 @@
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 350000,
+    "stageKr": 350000,
     "place": 1
    },
    "stageCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 350000,
+    "stageKr": 350000,
     "place": 1
    },
    "formCaptain": {
     "name": "Quinn Simmons",
     "slug": "quinn-simmons",
     "kr": 0,
+    "stageKr": 0,
     "place": 78
    },
    "hindsight": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 350000,
+    "stageKr": 350000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 350000,
+    "stageKr": 350000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-france-2025",
@@ -314,26 +502,39 @@
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 0,
+    "stageKr": 0,
     "place": 42
    },
    "stageCaptain": {
     "name": "Tim Merlier",
     "slug": "tim-merlier",
     "kr": 0,
+    "stageKr": 0,
     "place": 56
    },
    "formCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 0,
+    "stageKr": 0,
     "place": 42
    },
    "hindsight": {
     "name": "MILAN Jonathan",
     "slug": "jonathan-milan",
     "kr": 470000,
+    "stageKr": 470000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "MILAN Jonathan",
+    "slug": "jonathan-milan",
+    "kr": 470000,
+    "stageKr": 470000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-france-2025",
@@ -353,26 +554,39 @@
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 0,
+    "stageKr": 0,
     "place": 26
    },
    "stageCaptain": {
     "name": "MILAN Jonathan",
     "slug": "jonathan-milan",
     "kr": 270000,
+    "stageKr": 270000,
     "place": 2
    },
    "formCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 0,
+    "stageKr": 0,
     "place": 26
    },
    "hindsight": {
     "name": "Tim Merlier",
     "slug": "tim-merlier",
     "kr": 470000,
+    "stageKr": 470000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Tim Merlier",
+    "slug": "tim-merlier",
+    "kr": 470000,
+    "stageKr": 470000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-france-2025",
@@ -392,26 +606,39 @@
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 112000,
+    "stageKr": 112000,
     "place": 9
    },
    "stageCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 112000,
+    "stageKr": 112000,
     "place": 9
    },
    "formCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 112000,
+    "stageKr": 112000,
     "place": 9
    },
    "hindsight": {
     "name": "YATES Simon",
     "slug": "simon-yates",
     "kr": 350000,
+    "stageKr": 350000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "YATES Simon",
+    "slug": "simon-yates",
+    "kr": 350000,
+    "stageKr": 350000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-france-2025",
@@ -431,26 +658,39 @@
     "name": "Quinn Simmons",
     "slug": "quinn-simmons",
     "kr": 106000,
+    "stageKr": 106000,
     "place": 9
    },
    "stageCaptain": {
     "name": "Quinn Simmons",
     "slug": "quinn-simmons",
     "kr": 106000,
+    "stageKr": 106000,
     "place": 9
    },
    "formCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 0,
+    "stageKr": 0,
     "place": 35
    },
    "hindsight": {
     "name": "Jonas Abrahamsen",
     "slug": "jonas-abrahamsen",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Jonas Abrahamsen",
+    "slug": "jonas-abrahamsen",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-france-2025",
@@ -470,26 +710,39 @@
     "name": "Quinn Simmons",
     "slug": "quinn-simmons",
     "kr": 0,
+    "stageKr": 0,
     "place": 85
    },
    "stageCaptain": {
     "name": "Quinn Simmons",
     "slug": "quinn-simmons",
     "kr": 0,
+    "stageKr": 0,
     "place": 85
    },
    "formCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
    },
    "hindsight": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-france-2025",
@@ -509,26 +762,39 @@
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
    },
    "stageCaptain": {
     "name": "Remco Evenepoel",
     "slug": "remco-evenepoel",
     "kr": 67000,
+    "stageKr": 67000,
     "place": 12
    },
    "formCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
    },
    "hindsight": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-france-2025",
@@ -548,26 +814,39 @@
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 231000,
+    "stageKr": 231000,
     "place": 2
    },
    "stageCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 231000,
+    "stageKr": 231000,
     "place": 2
    },
    "formCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 231000,
+    "stageKr": 231000,
     "place": 2
    },
    "hindsight": {
     "name": "Thymen Arensman",
     "slug": "thymen-arensman",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Thymen Arensman",
+    "slug": "thymen-arensman",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-france-2025",
@@ -587,26 +866,39 @@
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 60000,
+    "stageKr": 60000,
     "place": 33
    },
    "stageCaptain": {
     "name": "Jonas Abrahamsen",
     "slug": "jonas-abrahamsen",
     "kr": 0,
+    "stageKr": 0,
     "place": 30
    },
    "formCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 60000,
+    "stageKr": 60000,
     "place": 33
    },
    "hindsight": {
     "name": "Tim Wellens",
     "slug": "tim-wellens",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Tim Wellens",
+    "slug": "tim-wellens",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-france-2025",
@@ -626,26 +918,39 @@
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 143000,
+    "stageKr": 143000,
     "place": 5
    },
    "stageCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 143000,
+    "stageKr": 143000,
     "place": 5
    },
    "formCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 143000,
+    "stageKr": 143000,
     "place": 5
    },
    "hindsight": {
     "name": "Valentin Paret-Peintre",
     "slug": "valentin-paret-peintre",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Valentin Paret-Peintre",
+    "slug": "valentin-paret-peintre",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-france-2025",
@@ -665,26 +970,39 @@
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 0,
+    "stageKr": 0,
     "place": 27
    },
    "stageCaptain": {
     "name": "MILAN Jonathan",
     "slug": "jonathan-milan",
     "kr": 470000,
+    "stageKr": 470000,
     "place": 1
    },
    "formCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 0,
+    "stageKr": 0,
     "place": 27
    },
    "hindsight": {
     "name": "MILAN Jonathan",
     "slug": "jonathan-milan",
     "kr": 470000,
+    "stageKr": 470000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "MILAN Jonathan",
+    "slug": "jonathan-milan",
+    "kr": 470000,
+    "stageKr": 470000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-france-2025",
@@ -704,26 +1022,39 @@
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 231000,
+    "stageKr": 231000,
     "place": 2
    },
    "stageCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 231000,
+    "stageKr": 231000,
     "place": 2
    },
    "formCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 231000,
+    "stageKr": 231000,
     "place": 2
    },
    "hindsight": {
     "name": "Ben O'Connor",
     "slug": "ben-o-connor",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Ben O'Connor",
+    "slug": "ben-o-connor",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-france-2025",
@@ -743,26 +1074,39 @@
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 195000,
+    "stageKr": 195000,
     "place": 3
    },
    "stageCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 195000,
+    "stageKr": 195000,
     "place": 3
    },
    "formCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 195000,
+    "stageKr": 195000,
     "place": 3
    },
    "hindsight": {
     "name": "Thymen Arensman",
     "slug": "thymen-arensman",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Thymen Arensman",
+    "slug": "thymen-arensman",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-france-2025",
@@ -782,26 +1126,39 @@
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 0,
+    "stageKr": 0,
     "place": 32
    },
    "stageCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 0,
+    "stageKr": 0,
     "place": 32
    },
    "formCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 0,
+    "stageKr": 0,
     "place": 32
    },
    "hindsight": {
     "name": "GROVES Kaden",
     "slug": "kaden-groves",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "GROVES Kaden",
+    "slug": "kaden-groves",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-france-2025",
@@ -821,26 +1178,39 @@
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 177000,
+    "stageKr": 177000,
     "place": 4
    },
    "stageCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 177000,
+    "stageKr": 177000,
     "place": 4
    },
    "formCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 177000,
+    "stageKr": 177000,
     "place": 4
    },
    "hindsight": {
     "name": "VAN AERT Wout",
     "slug": "wout-van-aert",
     "kr": 350000,
+    "stageKr": 350000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "VAN AERT Wout",
+    "slug": "wout-van-aert",
+    "kr": 350000,
+    "stageKr": 350000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "vuelta-a-espana-2025",
@@ -860,26 +1230,39 @@
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 0,
+    "stageKr": 0,
     "place": 41
    },
    "stageCaptain": {
     "name": "Jasper Philipsen",
     "slug": "jasper-philipsen",
     "kr": 470000,
+    "stageKr": 470000,
     "place": 1
    },
    "formCaptain": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 0,
+    "stageKr": 0,
     "place": 41
    },
    "hindsight": {
     "name": "Jasper Philipsen",
     "slug": "jasper-philipsen",
     "kr": 470000,
+    "stageKr": 470000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Jasper Philipsen",
+    "slug": "jasper-philipsen",
+    "kr": 470000,
+    "stageKr": 470000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "vuelta-a-espana-2025",
@@ -899,26 +1282,39 @@
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 350000,
+    "stageKr": 350000,
     "place": 1
    },
    "stageCaptain": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 350000,
+    "stageKr": 350000,
     "place": 1
    },
    "formCaptain": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 350000,
+    "stageKr": 350000,
     "place": 1
    },
    "hindsight": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 350000,
+    "stageKr": 350000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 350000,
+    "stageKr": 350000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "vuelta-a-espana-2025",
@@ -938,26 +1334,39 @@
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 216000,
+    "stageKr": 216000,
     "place": 3
    },
    "stageCaptain": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 216000,
+    "stageKr": 216000,
     "place": 3
    },
    "formCaptain": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 216000,
+    "stageKr": 216000,
     "place": 3
    },
    "hindsight": {
     "name": "GAUDU David",
     "slug": "david-gaudu",
     "kr": 350000,
+    "stageKr": 350000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "GAUDU David",
+    "slug": "david-gaudu",
+    "kr": 350000,
+    "stageKr": 350000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "vuelta-a-espana-2025",
@@ -977,26 +1386,39 @@
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 0,
+    "stageKr": 0,
     "place": 42
    },
    "stageCaptain": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 0,
+    "stageKr": 0,
     "place": 42
    },
    "formCaptain": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 0,
+    "stageKr": 0,
     "place": 42
    },
    "hindsight": {
     "name": "TURNER Ben",
     "slug": "ben-turner",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "TURNER Ben",
+    "slug": "ben-turner",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "vuelta-a-espana-2025",
@@ -1016,26 +1438,39 @@
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 85000,
+    "stageKr": 85000,
     "place": 11
    },
    "stageCaptain": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 85000,
+    "stageKr": 85000,
     "place": 11
    },
    "formCaptain": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 85000,
+    "stageKr": 85000,
     "place": 11
    },
    "hindsight": {
     "name": "VINE Jay",
     "slug": "jay-vine",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "VINE Jay",
+    "slug": "jay-vine",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "vuelta-a-espana-2025",
@@ -1055,26 +1490,39 @@
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 0,
+    "stageKr": 0,
     "place": 20
    },
    "stageCaptain": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 0,
+    "stageKr": 0,
     "place": 20
    },
    "formCaptain": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 0,
+    "stageKr": 0,
     "place": 20
    },
    "hindsight": {
     "name": "Juan Ayuso",
     "slug": "juan-ayuso-pesquera",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Juan Ayuso",
+    "slug": "juan-ayuso-pesquera",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "vuelta-a-espana-2025",
@@ -1094,26 +1542,39 @@
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 0,
+    "stageKr": 0,
     "place": 53
    },
    "stageCaptain": {
     "name": "Jasper Philipsen",
     "slug": "jasper-philipsen",
     "kr": 470000,
+    "stageKr": 470000,
     "place": 1
    },
    "formCaptain": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 0,
+    "stageKr": 0,
     "place": 53
    },
    "hindsight": {
     "name": "Jasper Philipsen",
     "slug": "jasper-philipsen",
     "kr": 470000,
+    "stageKr": 470000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Jasper Philipsen",
+    "slug": "jasper-philipsen",
+    "kr": 470000,
+    "stageKr": 470000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "vuelta-a-espana-2025",
@@ -1133,26 +1594,39 @@
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
    },
    "stageCaptain": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
    },
    "formCaptain": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
    },
    "hindsight": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "vuelta-a-espana-2025",
@@ -1172,26 +1646,39 @@
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 88000,
+    "stageKr": 88000,
     "place": 11
    },
    "stageCaptain": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 88000,
+    "stageKr": 88000,
     "place": 11
    },
    "formCaptain": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 88000,
+    "stageKr": 88000,
     "place": 11
    },
    "hindsight": {
     "name": "VINE Jay",
     "slug": "jay-vine",
     "kr": 350000,
+    "stageKr": 350000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "VINE Jay",
+    "slug": "jay-vine",
+    "kr": 350000,
+    "stageKr": 350000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "vuelta-a-espana-2025",
@@ -1211,26 +1698,39 @@
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 0,
+    "stageKr": 0,
     "place": 46
    },
    "stageCaptain": {
     "name": "GAUDU David",
     "slug": "david-gaudu",
     "kr": 20000,
+    "stageKr": 20000,
     "place": 122
    },
    "formCaptain": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 0,
+    "stageKr": 0,
     "place": 46
    },
    "hindsight": {
     "name": "Juan Ayuso",
     "slug": "juan-ayuso-pesquera",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Juan Ayuso",
+    "slug": "juan-ayuso-pesquera",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "vuelta-a-espana-2025",
@@ -1250,26 +1750,39 @@
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 231000,
+    "stageKr": 231000,
     "place": 2
    },
    "stageCaptain": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 231000,
+    "stageKr": 231000,
     "place": 2
    },
    "formCaptain": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 231000,
+    "stageKr": 231000,
     "place": 2
    },
    "hindsight": {
     "name": "ALMEIDA João",
     "slug": "joao-almeida",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "ALMEIDA João",
+    "slug": "joao-almeida",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "vuelta-a-espana-2025",
@@ -1289,26 +1802,39 @@
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 231000,
+    "stageKr": 231000,
     "place": 2
    },
    "stageCaptain": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 231000,
+    "stageKr": 231000,
     "place": 2
    },
    "formCaptain": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 231000,
+    "stageKr": 231000,
     "place": 2
    },
    "hindsight": {
     "name": "SOLER Marc",
     "slug": "marc-soler",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "SOLER Marc",
+    "slug": "marc-soler",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "vuelta-a-espana-2025",
@@ -1328,26 +1854,39 @@
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 0,
+    "stageKr": 0,
     "place": 65
    },
    "stageCaptain": {
     "name": "GAUDU David",
     "slug": "david-gaudu",
     "kr": 0,
+    "stageKr": 0,
     "place": 112
    },
    "formCaptain": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 0,
+    "stageKr": 0,
     "place": 65
    },
    "hindsight": {
     "name": "Mads Pedersen",
     "slug": "mads-pedersen",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Mads Pedersen",
+    "slug": "mads-pedersen",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "vuelta-a-espana-2025",
@@ -1367,26 +1906,39 @@
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 18000,
+    "stageKr": 18000,
     "place": 15
    },
    "stageCaptain": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 18000,
+    "stageKr": 18000,
     "place": 15
    },
    "formCaptain": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 18000,
+    "stageKr": 18000,
     "place": 15
    },
    "hindsight": {
     "name": "Egan Bernal",
     "slug": "egan-bernal",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Egan Bernal",
+    "slug": "egan-bernal",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "vuelta-a-espana-2025",
@@ -1406,26 +1958,39 @@
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 179000,
+    "stageKr": 179000,
     "place": 4
    },
    "stageCaptain": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 179000,
+    "stageKr": 179000,
     "place": 4
    },
    "formCaptain": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 179000,
+    "stageKr": 179000,
     "place": 4
    },
    "hindsight": {
     "name": "PELLIZZARI Giulio",
     "slug": "giulio-pellizzari",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "PELLIZZARI Giulio",
+    "slug": "giulio-pellizzari",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "vuelta-a-espana-2025",
@@ -1445,26 +2010,39 @@
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 106000,
+    "stageKr": 106000,
     "place": 9
    },
    "stageCaptain": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 106000,
+    "stageKr": 106000,
     "place": 9
    },
    "formCaptain": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 106000,
+    "stageKr": 106000,
     "place": 9
    },
    "hindsight": {
     "name": "Filippo Ganna",
     "slug": "filippo-ganna",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Filippo Ganna",
+    "slug": "filippo-ganna",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "vuelta-a-espana-2025",
@@ -1484,26 +2062,39 @@
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 0,
+    "stageKr": 0,
     "place": 36
    },
    "stageCaptain": {
     "name": "Jasper Philipsen",
     "slug": "jasper-philipsen",
     "kr": 470000,
+    "stageKr": 470000,
     "place": 1
    },
    "formCaptain": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 0,
+    "stageKr": 0,
     "place": 36
    },
    "hindsight": {
     "name": "Jasper Philipsen",
     "slug": "jasper-philipsen",
     "kr": 470000,
+    "stageKr": 470000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Jasper Philipsen",
+    "slug": "jasper-philipsen",
+    "kr": 470000,
+    "stageKr": 470000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "vuelta-a-espana-2025",
@@ -1523,26 +2114,39 @@
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
    },
    "stageCaptain": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
    },
    "formCaptain": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
    },
    "hindsight": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "dauphine-2026",
@@ -1562,26 +2166,39 @@
     "name": "Dorian Godon",
     "slug": "dorian-godon",
     "kr": 0,
+    "stageKr": 0,
     "place": 112
    },
    "stageCaptain": {
     "name": "Dorian Godon",
     "slug": "dorian-godon",
     "kr": 0,
+    "stageKr": 0,
     "place": 112
    },
    "formCaptain": {
     "name": "Dorian Godon",
     "slug": "dorian-godon",
     "kr": 0,
+    "stageKr": 0,
     "place": 112
    },
    "hindsight": {
     "name": "Alex Baudin",
     "slug": "alex-baudin",
     "kr": 350000,
+    "stageKr": 350000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Alex Baudin",
+    "slug": "alex-baudin",
+    "kr": 350000,
+    "stageKr": 350000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "dauphine-2026",
@@ -1601,26 +2218,39 @@
     "name": "Dorian Godon",
     "slug": "dorian-godon",
     "kr": 0,
+    "stageKr": 0,
     "place": 145
    },
    "stageCaptain": {
     "name": "Per Strand Hagenes",
     "slug": "per-strand-hagenes",
     "kr": 0,
+    "stageKr": 0,
     "place": 91
    },
    "formCaptain": {
     "name": "Dorian Godon",
     "slug": "dorian-godon",
     "kr": 0,
+    "stageKr": 0,
     "place": 145
    },
    "hindsight": {
     "name": "Anthon Charmig",
     "slug": "anthon-charmig",
     "kr": 470000,
+    "stageKr": 470000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Anthon Charmig",
+    "slug": "anthon-charmig",
+    "kr": 470000,
+    "stageKr": 470000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "dauphine-2026",
@@ -1640,26 +2270,39 @@
     "name": "Dorian Godon",
     "slug": "dorian-godon",
     "kr": 0,
+    "stageKr": 0,
     "place": 16
    },
    "stageCaptain": {
     "name": "Anthon Charmig",
     "slug": "anthon-charmig",
     "kr": 0,
+    "stageKr": 0,
     "place": 52
    },
    "formCaptain": {
     "name": "Dorian Godon",
     "slug": "dorian-godon",
     "kr": 0,
+    "stageKr": 0,
     "place": 16
    },
    "hindsight": {
     "name": "Quinn Simmons",
     "slug": "quinn-simmons",
     "kr": 470000,
+    "stageKr": 470000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Quinn Simmons",
+    "slug": "quinn-simmons",
+    "kr": 470000,
+    "stageKr": 470000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "dauphine-2026",
@@ -1679,26 +2322,39 @@
     "name": "Dorian Godon",
     "slug": "dorian-godon",
     "kr": 142000,
+    "stageKr": 142000,
     "place": 6
    },
    "stageCaptain": {
     "name": "Quinn Simmons",
     "slug": "quinn-simmons",
     "kr": 0,
+    "stageKr": 0,
     "place": 38
    },
    "formCaptain": {
     "name": "Dorian Godon",
     "slug": "dorian-godon",
     "kr": 142000,
+    "stageKr": 142000,
     "place": 6
    },
    "hindsight": {
     "name": "VAN AERT Wout",
     "slug": "wout-van-aert",
     "kr": 470000,
+    "stageKr": 470000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "VAN AERT Wout",
+    "slug": "wout-van-aert",
+    "kr": 470000,
+    "stageKr": 470000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "dauphine-2026",
@@ -1718,26 +2374,39 @@
     "name": "Isaac Del Toro",
     "slug": "isaac-del-toro",
     "kr": 20000,
+    "stageKr": 20000,
     "place": 20
    },
    "stageCaptain": {
     "name": "Isaac Del Toro",
     "slug": "isaac-del-toro",
     "kr": 20000,
+    "stageKr": 20000,
     "place": 20
    },
    "formCaptain": {
     "name": "Dorian Godon",
     "slug": "dorian-godon",
     "kr": 0,
+    "stageKr": 0,
     "place": 64
    },
    "hindsight": {
     "name": "Maxim Van Gils",
     "slug": "maxim-van-gils",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Maxim Van Gils",
+    "slug": "maxim-van-gils",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "dauphine-2026",
@@ -1757,26 +2426,39 @@
     "name": "Tobias Halland Johannessen",
     "slug": "tobias-halland-johannessen",
     "kr": 195000,
+    "stageKr": 195000,
     "place": 3
    },
    "stageCaptain": {
     "name": "Maxim Van Gils",
     "slug": "maxim-van-gils",
     "kr": 0,
+    "stageKr": 0,
     "place": 51
    },
    "formCaptain": {
     "name": "Dorian Godon",
     "slug": "dorian-godon",
     "kr": 0,
+    "stageKr": 0,
     "place": 81
    },
    "hindsight": {
     "name": "Isaac Del Toro",
     "slug": "isaac-del-toro",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Isaac Del Toro",
+    "slug": "isaac-del-toro",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "dauphine-2026",
@@ -1796,26 +2478,39 @@
     "name": "Isaac Del Toro",
     "slug": "isaac-del-toro",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
    },
    "stageCaptain": {
     "name": "Isaac Del Toro",
     "slug": "isaac-del-toro",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
    },
    "formCaptain": {
     "name": "Dorian Godon",
     "slug": "dorian-godon",
     "kr": 0,
+    "stageKr": 0,
     "place": 47
    },
    "hindsight": {
     "name": "Isaac Del Toro",
     "slug": "isaac-del-toro",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Isaac Del Toro",
+    "slug": "isaac-del-toro",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-suisse-2026",
@@ -1835,26 +2530,39 @@
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
    },
    "stageCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
    },
    "formCaptain": {
     "name": "Liam Slock",
     "slug": "liam-slock",
     "kr": 0,
+    "stageKr": 0,
     "place": 20
    },
    "hindsight": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-suisse-2026",
@@ -1874,26 +2582,39 @@
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 114000,
+    "stageKr": 114000,
     "place": 8
    },
    "stageCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 114000,
+    "stageKr": 114000,
     "place": 8
    },
    "formCaptain": {
     "name": "Liam Slock",
     "slug": "liam-slock",
     "kr": 0,
+    "stageKr": 0,
     "place": 54
    },
    "hindsight": {
     "name": "Romain Gregoire",
     "slug": "romain-gregoire",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Romain Gregoire",
+    "slug": "romain-gregoire",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-suisse-2026",
@@ -1913,26 +2634,39 @@
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 127000,
+    "stageKr": 127000,
     "place": 12
    },
    "stageCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 127000,
+    "stageKr": 127000,
     "place": 12
    },
    "formCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 127000,
+    "stageKr": 127000,
     "place": 12
    },
    "hindsight": {
     "name": "NARVÁEZ Jhonatan",
     "slug": "jhonatan-narvaez",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "NARVÁEZ Jhonatan",
+    "slug": "jhonatan-narvaez",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-suisse-2026",
@@ -1952,26 +2686,39 @@
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
    },
    "stageCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
    },
    "formCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
    },
    "hindsight": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-suisse-2026",
@@ -1991,26 +2738,39 @@
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
    },
    "stageCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
    },
    "formCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
    },
    "hindsight": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-france-2026",
@@ -2030,26 +2790,39 @@
     "name": "Dorian Godon",
     "slug": "dorian-godon",
     "kr": 150000,
+    "stageKr": 150000,
     "place": 50
    },
    "stageCaptain": {
     "name": "Dorian Godon",
     "slug": "dorian-godon",
     "kr": 150000,
+    "stageKr": 150000,
     "place": 50
    },
    "formCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 100000,
+    "stageKr": 100000,
     "place": 3
    },
    "hindsight": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 200000,
+    "stageKr": 200000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 200000,
+    "stageKr": 200000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-france-2026",
@@ -2069,26 +2842,39 @@
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 255000,
+    "stageKr": 255000,
     "place": 2
    },
    "stageCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 255000,
+    "stageKr": 255000,
     "place": 2
    },
    "formCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 255000,
+    "stageKr": 255000,
     "place": 2
    },
    "hindsight": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 350000,
+    "stageKr": 350000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Jonas Vingegaard",
+    "slug": "jonas-vingegaard",
+    "kr": 350000,
+    "stageKr": 350000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-france-2026",
@@ -2108,26 +2894,39 @@
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 231000,
+    "stageKr": 231000,
     "place": 2
    },
    "stageCaptain": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 231000,
+    "stageKr": 231000,
     "place": 2
    },
    "formCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
    },
    "hindsight": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-france-2026",
@@ -2147,26 +2946,39 @@
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 0,
+    "stageKr": 0,
     "place": 33
    },
    "stageCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 0,
+    "stageKr": 0,
     "place": 33
    },
    "formCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 0,
+    "stageKr": 0,
     "place": 33
    },
    "hindsight": {
     "name": "Mads Pedersen",
     "slug": "mads-pedersen",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Mads Pedersen",
+    "slug": "mads-pedersen",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-france-2026",
@@ -2186,26 +2998,39 @@
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 0,
+    "stageKr": 0,
     "place": 21
    },
    "stageCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 0,
+    "stageKr": 0,
     "place": 21
    },
    "formCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 0,
+    "stageKr": 0,
     "place": 21
    },
    "hindsight": {
     "name": "Olav Kooij",
     "slug": "olav-kooij",
     "kr": 470000,
+    "stageKr": 470000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Olav Kooij",
+    "slug": "olav-kooij",
+    "kr": 470000,
+    "stageKr": 470000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-france-2026",
@@ -2225,26 +3050,39 @@
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 231000,
+    "stageKr": 231000,
     "place": 2
    },
    "stageCaptain": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 231000,
+    "stageKr": 231000,
     "place": 2
    },
    "formCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
    },
    "hindsight": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-france-2026",
@@ -2264,26 +3102,39 @@
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 0,
+    "stageKr": 0,
     "place": 56
    },
    "stageCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 0,
+    "stageKr": 0,
     "place": 56
    },
    "formCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 0,
+    "stageKr": 0,
     "place": 56
    },
    "hindsight": {
     "name": "Tim Merlier",
     "slug": "tim-merlier",
     "kr": 470000,
+    "stageKr": 470000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Tim Merlier",
+    "slug": "tim-merlier",
+    "kr": 470000,
+    "stageKr": 470000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-france-2026",
@@ -2303,26 +3154,39 @@
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 0,
+    "stageKr": 0,
     "place": 49
    },
    "stageCaptain": {
     "name": "Tim Merlier",
     "slug": "tim-merlier",
     "kr": 470000,
+    "stageKr": 470000,
     "place": 1
    },
    "formCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 0,
+    "stageKr": 0,
     "place": 49
    },
    "hindsight": {
     "name": "Tim Merlier",
     "slug": "tim-merlier",
     "kr": 470000,
+    "stageKr": 470000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Tim Merlier",
+    "slug": "tim-merlier",
+    "kr": 470000,
+    "stageKr": 470000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-france-2026",
@@ -2342,26 +3206,39 @@
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 85000,
+    "stageKr": 85000,
     "place": 11
    },
    "stageCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 85000,
+    "stageKr": 85000,
     "place": 11
    },
    "formCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 85000,
+    "stageKr": 85000,
     "place": 11
    },
    "hindsight": {
     "name": "Mathieu van der Poel",
     "slug": "mathieu-van-der-poel",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Mathieu van der Poel",
+    "slug": "mathieu-van-der-poel",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-france-2026",
@@ -2381,26 +3258,39 @@
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 130000,
+    "stageKr": 130000,
     "place": 6
    },
    "stageCaptain": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
     "kr": 130000,
+    "stageKr": 130000,
     "place": 6
    },
    "formCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
    },
    "hindsight": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-france-2026",
@@ -2420,26 +3310,39 @@
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 0,
+    "stageKr": 0,
     "place": 48
    },
    "stageCaptain": {
     "name": "Tim Merlier",
     "slug": "tim-merlier",
     "kr": 21000,
+    "stageKr": 21000,
     "place": 15
    },
    "formCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 0,
+    "stageKr": 0,
     "place": 48
    },
    "hindsight": {
     "name": "Søren Wærenskjold",
     "slug": "soren-waerenskjold",
     "kr": 470000,
+    "stageKr": 470000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Søren Wærenskjold",
+    "slug": "soren-waerenskjold",
+    "kr": 470000,
+    "stageKr": 470000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-france-2026",
@@ -2459,26 +3362,39 @@
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 0,
+    "stageKr": 0,
     "place": 50
    },
    "stageCaptain": {
     "name": "Tim Merlier",
     "slug": "tim-merlier",
     "kr": 470000,
+    "stageKr": 470000,
     "place": 1
    },
    "formCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 0,
+    "stageKr": 0,
     "place": 50
    },
    "hindsight": {
     "name": "Tim Merlier",
     "slug": "tim-merlier",
     "kr": 470000,
+    "stageKr": 470000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Tim Merlier",
+    "slug": "tim-merlier",
+    "kr": 470000,
+    "stageKr": 470000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-france-2026",
@@ -2498,26 +3414,39 @@
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 0,
+    "stageKr": 0,
     "place": 38
    },
    "stageCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 0,
+    "stageKr": 0,
     "place": 38
    },
    "formCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 0,
+    "stageKr": 0,
     "place": 38
    },
    "hindsight": {
     "name": "Mauro Schmid",
     "slug": "mauro-schmid",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Mauro Schmid",
+    "slug": "mauro-schmid",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-france-2026",
@@ -2536,27 +3465,42 @@
    "captain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
-    "kr": 320000,
+    "kr": 445000,
+    "stageKr": 320000,
     "place": 1
    },
    "stageCaptain": {
     "name": "Jonas Vingegaard",
     "slug": "jonas-vingegaard",
-    "kr": 179000,
+    "kr": 249000,
+    "stageKr": 179000,
     "place": 4
    },
    "formCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
-    "kr": 320000,
+    "kr": 445000,
+    "stageKr": 320000,
     "place": 1
    },
    "hindsight": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
-    "kr": 320000,
+    "kr": 445000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Tadej Pogacar",
+    "slug": "tadej-pogacar",
+    "kr": 445000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "delvis",
+   "ruleParts": [
+    "klassement"
+   ]
   },
   {
    "raceId": "tour-de-france-2026",
@@ -2576,26 +3520,39 @@
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 231000,
+    "stageKr": 231000,
     "place": 2
    },
    "stageCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 231000,
+    "stageKr": 231000,
     "place": 2
    },
    "formCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 231000,
+    "stageKr": 231000,
     "place": 2
    },
    "hindsight": {
     "name": "Remco Evenepoel",
     "slug": "remco-evenepoel",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Remco Evenepoel",
+    "slug": "remco-evenepoel",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-france-2026",
@@ -2615,26 +3572,39 @@
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 231000,
+    "stageKr": 231000,
     "place": 2
    },
    "stageCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 231000,
+    "stageKr": 231000,
     "place": 2
    },
    "formCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
     "kr": 231000,
+    "stageKr": 231000,
     "place": 2
    },
    "hindsight": {
     "name": "Remco Evenepoel",
     "slug": "remco-evenepoel",
     "kr": 320000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Remco Evenepoel",
+    "slug": "remco-evenepoel",
+    "kr": 320000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "etapedel",
+   "ruleParts": []
   },
   {
    "raceId": "tour-de-france-2026",
@@ -2653,27 +3623,42 @@
    "captain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
-    "kr": 0,
+    "kr": 125000,
+    "stageKr": 0,
     "place": 50
    },
    "stageCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
-    "kr": 0,
+    "kr": 125000,
+    "stageKr": 0,
     "place": 50
    },
    "formCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
-    "kr": 0,
+    "kr": 125000,
+    "stageKr": 0,
     "place": 50
    },
    "hindsight": {
     "name": "Jasper Philipsen",
     "slug": "jasper-philipsen",
     "kr": 470000,
+    "stageKr": 470000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Jasper Philipsen",
+    "slug": "jasper-philipsen",
+    "kr": 470000,
+    "stageKr": 470000,
+    "place": 1
+   },
+   "ruleCoverage": "delvis",
+   "ruleParts": [
+    "klassement"
+   ]
   },
   {
    "raceId": "tour-de-france-2026",
@@ -2692,27 +3677,42 @@
    "captain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
-    "kr": 49000,
+    "kr": 174000,
+    "stageKr": 49000,
     "place": 13
    },
    "stageCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
-    "kr": 49000,
+    "kr": 174000,
+    "stageKr": 49000,
     "place": 13
    },
    "formCaptain": {
     "name": "Tadej Pogacar",
     "slug": "tadej-pogacar",
-    "kr": 49000,
+    "kr": 174000,
+    "stageKr": 49000,
     "place": 13
    },
    "hindsight": {
     "name": "Richard Carapaz",
     "slug": "richard-carapaz",
-    "kr": 320000,
+    "kr": 330000,
+    "stageKr": 320000,
     "place": 1
-   }
+   },
+   "hindsightStage": {
+    "name": "Richard Carapaz",
+    "slug": "richard-carapaz",
+    "kr": 330000,
+    "stageKr": 320000,
+    "place": 1
+   },
+   "ruleCoverage": "delvis",
+   "ruleParts": [
+    "klassement"
+   ]
   }
  ],
  "summary": {
@@ -2728,10 +3728,21 @@
      ],
      "top10": 3.059,
      "medWinnerRank": 3,
-     "capModel": 92000,
-     "capStage": 3061000,
-     "capForm": 172000,
-     "capHindsight": 7990000
+     "capModel": 217000,
+     "capStage": 3186000,
+     "capForm": 297000,
+     "capHindsight": 7990000,
+     "stageOnly": {
+      "capModel": 92000,
+      "capStage": 3061000,
+      "capForm": 172000,
+      "capHindsight": 7990000
+     },
+     "ruleCoverage": {
+      "fuld": 0,
+      "delvis": 1,
+      "etapedel": 16
+     }
     },
     "punch": {
      "etaper": 8,
@@ -2746,7 +3757,18 @@
      "capModel": 1222000,
      "capStage": 1222000,
      "capForm": 617000,
-     "capHindsight": 2800000
+     "capHindsight": 2800000,
+     "stageOnly": {
+      "capModel": 1222000,
+      "capStage": 1222000,
+      "capForm": 617000,
+      "capHindsight": 2800000
+     },
+     "ruleCoverage": {
+      "fuld": 0,
+      "delvis": 0,
+      "etapedel": 8
+     }
     },
     "punch_steep": {
      "etaper": 3,
@@ -2761,7 +3783,18 @@
      "capModel": 693000,
      "capStage": 693000,
      "capForm": 693000,
-     "capHindsight": 1050000
+     "capHindsight": 1050000,
+     "stageOnly": {
+      "capModel": 693000,
+      "capStage": 693000,
+      "capForm": 693000,
+      "capHindsight": 1050000
+     },
+     "ruleCoverage": {
+      "fuld": 0,
+      "delvis": 0,
+      "etapedel": 3
+     }
     },
     "break": {
      "etaper": 11,
@@ -2776,7 +3809,18 @@
      "capModel": 812000,
      "capStage": 772000,
      "capForm": 272000,
-     "capHindsight": 3520000
+     "capHindsight": 3520000,
+     "stageOnly": {
+      "capModel": 812000,
+      "capStage": 772000,
+      "capForm": 272000,
+      "capHindsight": 3520000
+     },
+     "ruleCoverage": {
+      "fuld": 0,
+      "delvis": 0,
+      "etapedel": 11
+     }
     },
     "mountain": {
      "etaper": 24,
@@ -2788,10 +3832,21 @@
      ],
      "top10": 4.583,
      "medWinnerRank": 8.5,
-     "capModel": 4231000,
-     "capStage": 3895000,
-     "capForm": 4384000,
-     "capHindsight": 7680000
+     "capModel": 4481000,
+     "capStage": 4090000,
+     "capForm": 4634000,
+     "capHindsight": 7815000,
+     "stageOnly": {
+      "capModel": 4231000,
+      "capStage": 3895000,
+      "capForm": 4384000,
+      "capHindsight": 7680000
+     },
+     "ruleCoverage": {
+      "fuld": 0,
+      "delvis": 2,
+      "etapedel": 22
+     }
     },
     "itt": {
      "etaper": 5,
@@ -2806,7 +3861,18 @@
      "capModel": 977000,
      "capStage": 724000,
      "capForm": 977000,
-     "capHindsight": 1600000
+     "capHindsight": 1600000,
+     "stageOnly": {
+      "capModel": 977000,
+      "capStage": 724000,
+      "capForm": 977000,
+      "capHindsight": 1600000
+     },
+     "ruleCoverage": {
+      "fuld": 0,
+      "delvis": 0,
+      "etapedel": 5
+     }
     },
     "ttt": {
      "etaper": 1,
@@ -2818,7 +3884,18 @@
      "capModel": 150000,
      "capStage": 150000,
      "capForm": 100000,
-     "capHindsight": 200000
+     "capHindsight": 200000,
+     "stageOnly": {
+      "capModel": 150000,
+      "capStage": 150000,
+      "capForm": 100000,
+      "capHindsight": 200000
+     },
+     "ruleCoverage": {
+      "fuld": 0,
+      "delvis": 0,
+      "etapedel": 1
+     }
     },
     "ALLE": {
      "etaper": 69,
@@ -2830,10 +3907,21 @@
      ],
      "top10": 3.449,
      "medWinnerRank": 11,
-     "capModel": 8177000,
-     "capStage": 10517000,
-     "capForm": 7215000,
-     "capHindsight": 24840000
+     "capModel": 8552000,
+     "capStage": 10837000,
+     "capForm": 7590000,
+     "capHindsight": 24975000,
+     "stageOnly": {
+      "capModel": 8177000,
+      "capStage": 10517000,
+      "capForm": 7215000,
+      "capHindsight": 24840000
+     },
+     "ruleCoverage": {
+      "fuld": 0,
+      "delvis": 3,
+      "etapedel": 66
+     }
     }
    },
    "byRace": {
@@ -2850,7 +3938,18 @@
      "capModel": 2242000,
      "capStage": 2669000,
      "capForm": 1931000,
-     "capHindsight": 7650000
+     "capHindsight": 7650000,
+     "stageOnly": {
+      "capModel": 2242000,
+      "capStage": 2669000,
+      "capForm": 1931000,
+      "capHindsight": 7650000
+     },
+     "ruleCoverage": {
+      "fuld": 0,
+      "delvis": 0,
+      "etapedel": 21
+     }
     },
     "vuelta-a-espana-2025": {
      "etaper": 18,
@@ -2865,7 +3964,18 @@
      "capModel": 2144000,
      "capStage": 3574000,
      "capForm": 2144000,
-     "capHindsight": 6300000
+     "capHindsight": 6300000,
+     "stageOnly": {
+      "capModel": 2144000,
+      "capStage": 3574000,
+      "capForm": 2144000,
+      "capHindsight": 6300000
+     },
+     "ruleCoverage": {
+      "fuld": 0,
+      "delvis": 0,
+      "etapedel": 18
+     }
     },
     "dauphine-2026": {
      "etaper": 7,
@@ -2880,7 +3990,18 @@
      "capModel": 677000,
      "capStage": 340000,
      "capForm": 142000,
-     "capHindsight": 2720000
+     "capHindsight": 2720000,
+     "stageOnly": {
+      "capModel": 677000,
+      "capStage": 340000,
+      "capForm": 142000,
+      "capHindsight": 2720000
+     },
+     "ruleCoverage": {
+      "fuld": 0,
+      "delvis": 0,
+      "etapedel": 7
+     }
     },
     "tour-de-suisse-2026": {
      "etaper": 5,
@@ -2895,7 +4016,18 @@
      "capModel": 1201000,
      "capStage": 1201000,
      "capForm": 767000,
-     "capHindsight": 1600000
+     "capHindsight": 1600000,
+     "stageOnly": {
+      "capModel": 1201000,
+      "capStage": 1201000,
+      "capForm": 767000,
+      "capHindsight": 1600000
+     },
+     "ruleCoverage": {
+      "fuld": 0,
+      "delvis": 0,
+      "etapedel": 5
+     }
     },
     "tour-de-france-2026": {
      "etaper": 18,
@@ -2907,10 +4039,21 @@
      ],
      "top10": 4.722,
      "medWinnerRank": 3,
-     "capModel": 1913000,
-     "capStage": 2733000,
-     "capForm": 2231000,
-     "capHindsight": 6570000
+     "capModel": 2288000,
+     "capStage": 3053000,
+     "capForm": 2606000,
+     "capHindsight": 6705000,
+     "stageOnly": {
+      "capModel": 1913000,
+      "capStage": 2733000,
+      "capForm": 2231000,
+      "capHindsight": 6570000
+     },
+     "ruleCoverage": {
+      "fuld": 0,
+      "delvis": 3,
+      "etapedel": 15
+     }
     }
    }
   },
@@ -2929,7 +4072,18 @@
      "capModel": 92000,
      "capStage": 2100000,
      "capForm": 172000,
-     "capHindsight": 5170000
+     "capHindsight": 5170000,
+     "stageOnly": {
+      "capModel": 92000,
+      "capStage": 2100000,
+      "capForm": 172000,
+      "capHindsight": 5170000
+     },
+     "ruleCoverage": {
+      "fuld": 0,
+      "delvis": 0,
+      "etapedel": 11
+     }
     },
     "punch": {
      "etaper": 8,
@@ -2944,7 +4098,18 @@
      "capModel": 1222000,
      "capStage": 1222000,
      "capForm": 617000,
-     "capHindsight": 2800000
+     "capHindsight": 2800000,
+     "stageOnly": {
+      "capModel": 1222000,
+      "capStage": 1222000,
+      "capForm": 617000,
+      "capHindsight": 2800000
+     },
+     "ruleCoverage": {
+      "fuld": 0,
+      "delvis": 0,
+      "etapedel": 8
+     }
     },
     "punch_steep": {
      "etaper": 2,
@@ -2959,7 +4124,18 @@
      "capModel": 438000,
      "capStage": 438000,
      "capForm": 438000,
-     "capHindsight": 700000
+     "capHindsight": 700000,
+     "stageOnly": {
+      "capModel": 438000,
+      "capStage": 438000,
+      "capForm": 438000,
+      "capHindsight": 700000
+     },
+     "ruleCoverage": {
+      "fuld": 0,
+      "delvis": 0,
+      "etapedel": 2
+     }
     },
     "break": {
      "etaper": 8,
@@ -2974,7 +4150,18 @@
      "capModel": 727000,
      "capStage": 687000,
      "capForm": 187000,
-     "capHindsight": 2560000
+     "capHindsight": 2560000,
+     "stageOnly": {
+      "capModel": 727000,
+      "capStage": 687000,
+      "capForm": 187000,
+      "capHindsight": 2560000
+     },
+     "ruleCoverage": {
+      "fuld": 0,
+      "delvis": 0,
+      "etapedel": 8
+     }
     },
     "mountain": {
      "etaper": 18,
@@ -2989,7 +4176,18 @@
      "capModel": 3039000,
      "capStage": 2844000,
      "capForm": 2824000,
-     "capHindsight": 5760000
+     "capHindsight": 5760000,
+     "stageOnly": {
+      "capModel": 3039000,
+      "capStage": 2844000,
+      "capForm": 2824000,
+      "capHindsight": 5760000
+     },
+     "ruleCoverage": {
+      "fuld": 0,
+      "delvis": 0,
+      "etapedel": 18
+     }
     },
     "itt": {
      "etaper": 4,
@@ -3004,7 +4202,18 @@
      "capModel": 746000,
      "capStage": 493000,
      "capForm": 746000,
-     "capHindsight": 1280000
+     "capHindsight": 1280000,
+     "stageOnly": {
+      "capModel": 746000,
+      "capStage": 493000,
+      "capForm": 746000,
+      "capHindsight": 1280000
+     },
+     "ruleCoverage": {
+      "fuld": 0,
+      "delvis": 0,
+      "etapedel": 4
+     }
     },
     "ALLE": {
      "etaper": 51,
@@ -3019,7 +4228,18 @@
      "capModel": 6264000,
      "capStage": 7784000,
      "capForm": 4984000,
-     "capHindsight": 18270000
+     "capHindsight": 18270000,
+     "stageOnly": {
+      "capModel": 6264000,
+      "capStage": 7784000,
+      "capForm": 4984000,
+      "capHindsight": 18270000
+     },
+     "ruleCoverage": {
+      "fuld": 0,
+      "delvis": 0,
+      "etapedel": 51
+     }
     }
    }
   },
@@ -3035,10 +4255,21 @@
      ],
      "top10": 3.75,
      "medWinnerRank": 2.5,
-     "capModel": 142000,
-     "capStage": 2641000,
-     "capForm": 142000,
-     "capHindsight": 5640000
+     "capModel": 267000,
+     "capStage": 2766000,
+     "capForm": 267000,
+     "capHindsight": 5640000,
+     "stageOnly": {
+      "capModel": 142000,
+      "capStage": 2641000,
+      "capForm": 142000,
+      "capHindsight": 5640000
+     },
+     "ruleCoverage": {
+      "fuld": 0,
+      "delvis": 1,
+      "etapedel": 11
+     }
     },
     "punch": {
      "etaper": 5,
@@ -3053,7 +4284,18 @@
      "capModel": 1006000,
      "capStage": 1006000,
      "capForm": 401000,
-     "capHindsight": 1750000
+     "capHindsight": 1750000,
+     "stageOnly": {
+      "capModel": 1006000,
+      "capStage": 1006000,
+      "capForm": 401000,
+      "capHindsight": 1750000
+     },
+     "ruleCoverage": {
+      "fuld": 0,
+      "delvis": 0,
+      "etapedel": 5
+     }
     },
     "punch_steep": {
      "etaper": 2,
@@ -3068,7 +4310,18 @@
      "capModel": 343000,
      "capStage": 343000,
      "capForm": 343000,
-     "capHindsight": 700000
+     "capHindsight": 700000,
+     "stageOnly": {
+      "capModel": 343000,
+      "capStage": 343000,
+      "capForm": 343000,
+      "capHindsight": 700000
+     },
+     "ruleCoverage": {
+      "fuld": 0,
+      "delvis": 0,
+      "etapedel": 2
+     }
     },
     "break": {
      "etaper": 7,
@@ -3083,7 +4336,18 @@
      "capModel": 145000,
      "capStage": 105000,
      "capForm": 145000,
-     "capHindsight": 2240000
+     "capHindsight": 2240000,
+     "stageOnly": {
+      "capModel": 145000,
+      "capStage": 105000,
+      "capForm": 145000,
+      "capHindsight": 2240000
+     },
+     "ruleCoverage": {
+      "fuld": 0,
+      "delvis": 0,
+      "etapedel": 7
+     }
     },
     "mountain": {
      "etaper": 23,
@@ -3095,10 +4359,21 @@
      ],
      "top10": 4.783,
      "medWinnerRank": 6,
-     "capModel": 4231000,
-     "capStage": 3895000,
-     "capForm": 4064000,
-     "capHindsight": 7360000
+     "capModel": 4481000,
+     "capStage": 4090000,
+     "capForm": 4314000,
+     "capHindsight": 7495000,
+     "stageOnly": {
+      "capModel": 4231000,
+      "capStage": 3895000,
+      "capForm": 4064000,
+      "capHindsight": 7360000
+     },
+     "ruleCoverage": {
+      "fuld": 0,
+      "delvis": 2,
+      "etapedel": 21
+     }
     },
     "itt": {
      "etaper": 3,
@@ -3113,7 +4388,18 @@
      "capModel": 871000,
      "capStage": 618000,
      "capForm": 871000,
-     "capHindsight": 960000
+     "capHindsight": 960000,
+     "stageOnly": {
+      "capModel": 871000,
+      "capStage": 618000,
+      "capForm": 871000,
+      "capHindsight": 960000
+     },
+     "ruleCoverage": {
+      "fuld": 0,
+      "delvis": 0,
+      "etapedel": 3
+     }
     },
     "ttt": {
      "etaper": 1,
@@ -3125,7 +4411,18 @@
      "capModel": 150000,
      "capStage": 150000,
      "capForm": 100000,
-     "capHindsight": 200000
+     "capHindsight": 200000,
+     "stageOnly": {
+      "capModel": 150000,
+      "capStage": 150000,
+      "capForm": 100000,
+      "capHindsight": 200000
+     },
+     "ruleCoverage": {
+      "fuld": 0,
+      "delvis": 0,
+      "etapedel": 1
+     }
     },
     "ALLE": {
      "etaper": 53,
@@ -3137,10 +4434,21 @@
      ],
      "top10": 3.981,
      "medWinnerRank": 5,
-     "capModel": 6888000,
-     "capStage": 8758000,
-     "capForm": 6066000,
-     "capHindsight": 18850000
+     "capModel": 7263000,
+     "capStage": 9078000,
+     "capForm": 6441000,
+     "capHindsight": 18985000,
+     "stageOnly": {
+      "capModel": 6888000,
+      "capStage": 8758000,
+      "capForm": 6066000,
+      "capHindsight": 18850000
+     },
+     "ruleCoverage": {
+      "fuld": 0,
+      "delvis": 3,
+      "etapedel": 50
+     }
     }
    },
    "udenTdf2026": {
@@ -3157,7 +4465,18 @@
      "capModel": 142000,
      "capStage": 1680000,
      "capForm": 142000,
-     "capHindsight": 2820000
+     "capHindsight": 2820000,
+     "stageOnly": {
+      "capModel": 142000,
+      "capStage": 1680000,
+      "capForm": 142000,
+      "capHindsight": 2820000
+     },
+     "ruleCoverage": {
+      "fuld": 0,
+      "delvis": 0,
+      "etapedel": 6
+     }
     },
     "punch": {
      "etaper": 5,
@@ -3172,7 +4491,18 @@
      "capModel": 1006000,
      "capStage": 1006000,
      "capForm": 401000,
-     "capHindsight": 1750000
+     "capHindsight": 1750000,
+     "stageOnly": {
+      "capModel": 1006000,
+      "capStage": 1006000,
+      "capForm": 401000,
+      "capHindsight": 1750000
+     },
+     "ruleCoverage": {
+      "fuld": 0,
+      "delvis": 0,
+      "etapedel": 5
+     }
     },
     "punch_steep": {
      "etaper": 1,
@@ -3184,7 +4514,18 @@
      "capModel": 88000,
      "capStage": 88000,
      "capForm": 88000,
-     "capHindsight": 350000
+     "capHindsight": 350000,
+     "stageOnly": {
+      "capModel": 88000,
+      "capStage": 88000,
+      "capForm": 88000,
+      "capHindsight": 350000
+     },
+     "ruleCoverage": {
+      "fuld": 0,
+      "delvis": 0,
+      "etapedel": 1
+     }
     },
     "break": {
      "etaper": 4,
@@ -3199,7 +4540,18 @@
      "capModel": 60000,
      "capStage": 20000,
      "capForm": 60000,
-     "capHindsight": 1280000
+     "capHindsight": 1280000,
+     "stageOnly": {
+      "capModel": 60000,
+      "capStage": 20000,
+      "capForm": 60000,
+      "capHindsight": 1280000
+     },
+     "ruleCoverage": {
+      "fuld": 0,
+      "delvis": 0,
+      "etapedel": 4
+     }
     },
     "mountain": {
      "etaper": 17,
@@ -3214,7 +4566,18 @@
      "capModel": 3039000,
      "capStage": 2844000,
      "capForm": 2504000,
-     "capHindsight": 5440000
+     "capHindsight": 5440000,
+     "stageOnly": {
+      "capModel": 3039000,
+      "capStage": 2844000,
+      "capForm": 2504000,
+      "capHindsight": 5440000
+     },
+     "ruleCoverage": {
+      "fuld": 0,
+      "delvis": 0,
+      "etapedel": 17
+     }
     },
     "itt": {
      "etaper": 2,
@@ -3229,7 +4592,18 @@
      "capModel": 640000,
      "capStage": 387000,
      "capForm": 640000,
-     "capHindsight": 640000
+     "capHindsight": 640000,
+     "stageOnly": {
+      "capModel": 640000,
+      "capStage": 387000,
+      "capForm": 640000,
+      "capHindsight": 640000
+     },
+     "ruleCoverage": {
+      "fuld": 0,
+      "delvis": 0,
+      "etapedel": 2
+     }
     },
     "ALLE": {
      "etaper": 35,
@@ -3244,7 +4618,18 @@
      "capModel": 4975000,
      "capStage": 6025000,
      "capForm": 3835000,
-     "capHindsight": 12280000
+     "capHindsight": 12280000,
+     "stageOnly": {
+      "capModel": 4975000,
+      "capStage": 6025000,
+      "capForm": 3835000,
+      "capHindsight": 12280000
+     },
+     "ruleCoverage": {
+      "fuld": 0,
+      "delvis": 0,
+      "etapedel": 35
+     }
     }
    }
   }
@@ -3261,10 +4646,10 @@
     ],
     "top10": 4.5,
     "medWinnerRank": 3.5,
-    "capModel": 1913000,
-    "capStage": 2733000,
-    "capForm": 2231000,
-    "capHindsight": 6570000
+    "capModel": 2288000,
+    "capStage": 3053000,
+    "capForm": 2606000,
+    "capHindsight": 6705000
    },
    {
     "variant": "B ny form + holdet + GC",
@@ -3276,10 +4661,10 @@
     ],
     "top10": 4.722,
     "medWinnerRank": 3,
-    "capModel": 1913000,
-    "capStage": 2733000,
-    "capForm": 2231000,
-    "capHindsight": 6570000
+    "capModel": 2288000,
+    "capStage": 3053000,
+    "capForm": 2606000,
+    "capHindsight": 6705000
    },
    {
     "variant": "C ny form + neutralt + GC",
@@ -3291,10 +4676,10 @@
     ],
     "top10": 4.722,
     "medWinnerRank": 3,
-    "capModel": 1913000,
-    "capStage": 2733000,
-    "capForm": 2231000,
-    "capHindsight": 6570000
+    "capModel": 2288000,
+    "capStage": 3053000,
+    "capForm": 2606000,
+    "capHindsight": 6705000
    },
    {
     "variant": "D ny form + neutralt (hovedkørsel)",
@@ -3306,10 +4691,10 @@
     ],
     "top10": 4.722,
     "medWinnerRank": 3,
-    "capModel": 1913000,
-    "capStage": 2733000,
-    "capForm": 2231000,
-    "capHindsight": 6570000
+    "capModel": 2288000,
+    "capStage": 3053000,
+    "capForm": 2606000,
+    "capHindsight": 6705000
    }
   ],
   "byProfile": {
@@ -3714,6 +5099,8 @@
      "N": 1,
      "profil": "ttt",
      "n": 184,
+     "regelKr": "etapedel",
+     "pearsonStageOnly": 0.944,
      "pearson": 0.944,
      "spearman": 0.988,
      "meanResidual": 3478,
@@ -3726,6 +5113,8 @@
      "N": 2,
      "profil": "punch_steep",
      "n": 183,
+     "regelKr": "etapedel",
+     "pearsonStageOnly": 0.842,
      "pearson": 0.842,
      "spearman": 0.489,
      "meanResidual": -21574,
@@ -3738,6 +5127,8 @@
      "N": 3,
      "profil": "mountain",
      "n": 182,
+     "regelKr": "etapedel",
+     "pearsonStageOnly": 0.859,
      "pearson": 0.859,
      "spearman": 0.506,
      "meanResidual": -44324,
@@ -3750,6 +5141,8 @@
      "N": 4,
      "profil": "break",
      "n": 182,
+     "regelKr": "etapedel",
+     "pearsonStageOnly": 0.944,
      "pearson": 0.944,
      "spearman": 0.554,
      "meanResidual": -29192,
@@ -3762,6 +5155,8 @@
      "N": 5,
      "profil": "sprint",
      "n": 181,
+     "regelKr": "etapedel",
+     "pearsonStageOnly": 0.932,
      "pearson": 0.932,
      "spearman": 0.652,
      "meanResidual": 5751,
@@ -3774,6 +5169,8 @@
      "N": 6,
      "profil": "mountain",
      "n": 181,
+     "regelKr": "etapedel",
+     "pearsonStageOnly": 0.942,
      "pearson": 0.942,
      "spearman": 0.573,
      "meanResidual": -66431,
@@ -3786,6 +5183,8 @@
      "N": 9,
      "profil": "break",
      "n": 176,
+     "regelKr": "etapedel",
+     "pearsonStageOnly": 0.858,
      "pearson": 0.858,
      "spearman": 0.539,
      "meanResidual": -34602,
@@ -3798,6 +5197,8 @@
      "N": 10,
      "profil": "mountain",
      "n": 176,
+     "regelKr": "etapedel",
+     "pearsonStageOnly": 0.931,
      "pearson": 0.931,
      "spearman": 0.658,
      "meanResidual": -62540,
@@ -3810,6 +5211,8 @@
      "N": 11,
      "profil": "sprint",
      "n": 175,
+     "regelKr": "etapedel",
+     "pearsonStageOnly": 0.931,
      "pearson": 0.931,
      "spearman": 0.702,
      "meanResidual": 8623,
@@ -3822,6 +5225,8 @@
      "N": 12,
      "profil": "sprint",
      "n": 174,
+     "regelKr": "etapedel",
+     "pearsonStageOnly": 0.935,
      "pearson": 0.935,
      "spearman": 0.669,
      "meanResidual": 6879,
@@ -3834,6 +5239,8 @@
      "N": 13,
      "profil": "break",
      "n": 174,
+     "regelKr": "etapedel",
+     "pearsonStageOnly": 0.884,
      "pearson": 0.884,
      "spearman": 0.564,
      "meanResidual": -28845,
@@ -3846,18 +5253,22 @@
      "N": 14,
      "profil": "mountain",
      "n": 171,
-     "pearson": 0.933,
+     "regelKr": "delvis",
+     "pearsonStageOnly": 0.933,
+     "pearson": 0.937,
      "spearman": 0.627,
-     "meanResidual": -63754,
+     "meanResidual": -67117,
      "captain": "Tadej Pogacar",
-     "captainKr": 320000,
+     "captainKr": 445000,
      "captainDelta": 530000,
-     "captainResidual": 210000
+     "captainResidual": 85000
     },
     {
      "N": 15,
      "profil": "mountain",
      "n": 169,
+     "regelKr": "etapedel",
+     "pearsonStageOnly": 0.938,
      "pearson": 0.938,
      "spearman": 0.529,
      "meanResidual": -58615,
@@ -3870,6 +5281,8 @@
      "N": 16,
      "profil": "itt",
      "n": 166,
+     "regelKr": "etapedel",
+     "pearsonStageOnly": 0.958,
      "pearson": 0.958,
      "spearman": 0.697,
      "meanResidual": -9464,
@@ -3882,28 +5295,32 @@
      "N": 17,
      "profil": "sprint",
      "n": 164,
-     "pearson": 0.905,
-     "spearman": 0.648,
-     "meanResidual": -13262,
+     "regelKr": "delvis",
+     "pearsonStageOnly": 0.905,
+     "pearson": 0.941,
+     "spearman": 0.739,
+     "meanResidual": -16768,
      "captain": "Tadej Pogacar",
-     "captainKr": 0,
+     "captainKr": 125000,
      "captainDelta": 126000,
-     "captainResidual": 126000
+     "captainResidual": 1000
     },
     {
      "N": 18,
      "profil": "mountain",
      "n": 164,
-     "pearson": 0.9,
-     "spearman": 0.574,
-     "meanResidual": -48896,
+     "regelKr": "delvis",
+     "pearsonStageOnly": 0.9,
+     "pearson": 0.929,
+     "spearman": 0.607,
+     "meanResidual": -52402,
      "captain": "Tadej Pogacar",
-     "captainKr": 49000,
+     "captainKr": 174000,
      "captainDelta": 190000,
-     "captainResidual": 141000
+     "captainResidual": 16000
     }
    ],
-   "captainKrSum": 1913000,
+   "captainKrSum": 2288000,
    "captainDeltaSum": 3982000
   }
  }

@@ -32,3 +32,13 @@ export function knownRaceSlug(pcsSlug: unknown): string | null {
 }
 
 export const raceLabel = (race: string, year: number) => (year ? `${RACE_NAME[race] ?? race} ${year}` : race);
+
+/** Afsluttede løb til flerløbs-backtesten ("Hent helt løb" → fixtures/pcs-history/).
+ *  stages = sidste etapenummer; firstStage 0 = prolog. stagesUnverified = ikke bekræftet. */
+export interface HistoryRaceEntry { race: string; year: number; stages: number; firstStage: number; stagesUnverified?: boolean }
+export const HISTORY_RACES: HistoryRaceEntry[] = (config as any).historyRaces ?? [];
+export function historyRace(race: string, year: number): HistoryRaceEntry | null {
+  return HISTORY_RACES.find((h) => h.race === race && h.year === year) ?? null;
+}
+/** Er løb/år et holdet-spil (produktionsdata)? Så hører det IKKE til i fixtures/pcs-history. */
+export const isGameRace = (race: string, year: number) => GAMES.some((g) => g.race === race && g.year === year);

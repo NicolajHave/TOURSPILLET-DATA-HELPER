@@ -27,6 +27,10 @@ export interface GroupStats {
   capStage: number;
   capForm: number;
   capHindsight: number;
+  /** samme summer, når kun etapedelen tælles (sammenlignelig på tværs af alle etaper). */
+  stageOnly: { capModel: number; capStage: number; capForm: number; capHindsight: number };
+  /** etaper med fuld regel-kr / nogle ekstra dele / kun etapedelen. */
+  ruleCoverage: { fuld: number; delvis: number; etapedel: number };
 }
 
 export function groupStats(rows: StageScore[]): GroupStats {
@@ -34,6 +38,8 @@ export function groupStats(rows: StageScore[]): GroupStats {
   const ci = bootstrapMeanCI(rhos);
   const wr = rows.map((r) => r.winnerModelRank).filter((x): x is number => x != null);
   const kr = (p: StageScore['captain']) => (p && p.kr != null ? p.kr : 0);
+  const sk = (p: StageScore['captain']) => (p && p.stageKr != null ? p.stageKr : 0);
+  const cov = (c: StageScore['ruleCoverage']) => rows.filter((r) => r.ruleCoverage === c).length;
   return {
     etaper: rows.length,
     forFaa: rows.length < MIN_STAGES,
@@ -45,6 +51,8 @@ export function groupStats(rows: StageScore[]): GroupStats {
     capStage: sum(rows.map((r) => kr(r.stageCaptain))),
     capForm: sum(rows.map((r) => kr(r.formCaptain))),
     capHindsight: sum(rows.map((r) => kr(r.hindsight))),
+    stageOnly: { capModel: sum(rows.map((r) => sk(r.captain))), capStage: sum(rows.map((r) => sk(r.stageCaptain))), capForm: sum(rows.map((r) => sk(r.formCaptain))), capHindsight: sum(rows.map((r) => sk(r.hindsightStage))) },
+    ruleCoverage: { fuld: cov('fuld'), delvis: cov('delvis'), etapedel: cov('etapedel') },
   };
 }
 

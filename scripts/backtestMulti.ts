@@ -1,12 +1,13 @@
 // scripts/backtestMulti.ts — FLERLØBS-BACKTEST af motoren (no-lookahead).
 //
-// For hvert løb og hver etape med placeringer i fixtures/pcs/ køres motoren
+// For hvert løb og hver etape med placeringer i fixtures/pcs/ og fixtures/pcs-history/ køres motoren
 // (src/engine computeBoard) UDEN viden om etapen eller noget senere:
 //   · form = alle resultater (rytterfiler + etapefiler, alle løb) dateret
 //     STRENGT før etapens dato (src/backtest/history.ts)
 //   · felt = neutralt feltgrundlag: startlisten (etape 1's rytterliste) minus
 //     udgåede på tidligere etaper; pris 0, ejerandel 0 (src/backtest/field.ts)
-//   · ingen faktisk samlet stilling (findes kun for TdF 2026) — som i de andre løb
+//   · ingen faktisk samlet stilling i FORUDSIGELSEN — klassement, trøjer og sen
+//     ankomst bruges kun i målingen (regel-kr), når etapefilen har dem
 // og måles mod resultatet: Spearman ρ, top-10-ramte, vinderens model-rang og
 // regel-kr for kaptajnen (src/backtest/ruleKr.ts) mod en referenceregel
 // ("stærkeste form") og bagklogskab.
@@ -28,10 +29,10 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { prepareSnap, computeBoard, type FormSnapshot } from '../src/engine';
 import { loadRiderMap } from './lib/riderMap';
-import { loadDataset, racesOf, stagesOf } from '../src/backtest/dataset';
+import { loadDataset, racesOf, stagesOf, type StageData } from '../src/backtest/dataset';
 import { buildHistoryIndex } from '../src/backtest/history';
-import { predictStage, scoreStage, type StageScore } from '../src/backtest/evaluate';
-import { stageRuleKr } from '../src/backtest/ruleKr';
+import { predictStage, scoreStage, ruleContext, type StageScore } from '../src/backtest/evaluate';
+import { fullRuleKr } from '../src/backtest/ruleKr';
 import { byProfile, byRace, goodCoverage, groupStats, COVERAGE_K, COVERAGE_MIN, PROFILE_COVERAGE_MIN, MIN_STAGES, type GroupStats } from '../src/backtest/aggregate';
 import { mean, pearson, spearman, r3, sum } from '../src/backtest/stats';
 
@@ -43,7 +44,8 @@ const TDF26 = 'tour-de-france-2026';
 const t0 = Date.now();
 
 const map = loadRiderMap(ROOT, 'tour-de-france', 2026);
-const ds = loadDataset(join(FIX, 'pcs'), join(FIX, 'riders'), map);
+const ds = loadDataset(join(FIX, 'pcs'), join(FIX, 'riders'), map, join(FIX, 'pcs-history'));
+const ctx = (st: StageData) => ruleContext(ds, st);
 const idx = buildHistoryIndex(ds);
 const races = racesOf(ds);
 const targets = (raceId: string) => stagesOf(ds, raceId).filter((s) => s.usable);
@@ -53,7 +55,7 @@ const main: StageScore[] = [];
 for (const raceId of races) {
   for (const st of targets(raceId)) {
     const p = predictStage(ds, idx, st, { field: 'neutral', actualGc: false });
-    main.push(scoreStage(st, p.board, p.identity.slugOfId, p.form));
+    main.push(scoreStage(st, p.board, p.identity.slugOfId, p.form, ctx(st)));
   }
 }
 
@@ -107,12 +109,12 @@ for (const st of tdfStages) {
   const snap = prepareSnap(JSON.parse(readFileSync(join(out, 'data/form-snapshot.json'), 'utf8')) as FormSnapshot);
   const raw = JSON.parse(readFileSync(join(out, 'data/holdet-snapshot.json'), 'utf8'));
   const board = computeBoard(snap, raw, { profile: st.profile, finale: 'boulevard', excluded: new Set(), jerseys: () => ({}) });
-  calA.push(scoreStage(st, board, slugOfPid, null));
+  calA.push(scoreStage(st, board, slugOfPid, null, ctx(st)));
   const match = legacyMatcher(loadHoldet(priorSnap(st.stageNo))!.raw);
   const drop = st.results.filter((r) => { const pid = match(r.name); return pid == null || slugOfPid.get(pid) !== r.slug; }).map((r) => r.slug);
   if (drop.length) legacyUnmatched.push({ N: st.stageNo, riders: drop });
   const legacyMap = new Map([...slugOfPid].filter(([, sl]) => !drop.includes(sl)));
-  calALegacy.push(scoreStage(st, board, legacyMap, null));
+  calALegacy.push(scoreStage(st, board, legacyMap, null, ctx(st)));
 }
 rmSync(work, { recursive: true, force: true });
 
@@ -123,24 +125,25 @@ for (const st of tdfStages) {
   const M = priorSnap(st.stageNo);
   const pre = loadHoldet(M)!;
   const pB = predictStage(ds, idx, st, { field: 'holdet', holdetRaw: pre.raw, actualGc: true });
-  const sB = scoreStage(st, pB.board, pB.identity.slugOfId, pB.form);
+  const sB = scoreStage(st, pB.board, pB.identity.slugOfId, pB.form, ctx(st));
   calB.push(sB);
   const pC = predictStage(ds, idx, st, { field: 'neutral', actualGc: true });
-  calC.push(scoreStage(st, pC.board, pC.identity.slugOfId, pC.form));
+  calC.push(scoreStage(st, pC.board, pC.identity.slugOfId, pC.form, ctx(st)));
   // regel-kr vs realiseret Δ (kun ét-etapes prisvinduer: after-(N−1) → after-N)
   const post = loadHoldet(st.stageNo);
   if (post && M === st.stageNo - 1) {
-    const kr = stageRuleKr(st);
-    const pairs: Array<{ kr: number; d: number }> = [];
+    const { prev, isFirst } = ctx(st);
+    const { kr, coverage } = fullRuleKr(st, prev, isFirst);
+    const pairs: Array<{ kr: number; stageKr: number; d: number }> = [];
     for (const [pid, a] of pre.price) {
       const slug = slugOfPid.get(pid); const b = post.price.get(pid);
       if (!slug || b == null || !kr.has(slug)) continue;
-      pairs.push({ kr: kr.get(slug)!.kr, d: b - a });
+      pairs.push({ kr: kr.get(slug)!.kr, stageKr: kr.get(slug)!.stageKr, d: b - a });
     }
     const capPid = pB.board.captain?.personId;
     const capD = capPid != null && post.price.has(capPid) ? post.price.get(capPid)! - pre.price.get(capPid)! : null;
     krVsDelta.push({
-      N: st.stageNo, profil: st.profile, n: pairs.length,
+      N: st.stageNo, profil: st.profile, n: pairs.length, regelKr: coverage, pearsonStageOnly: r3(pearson(pairs.map((p) => p.stageKr), pairs.map((p) => p.d))),
       pearson: r3(pearson(pairs.map((p) => p.kr), pairs.map((p) => p.d))),
       spearman: r3(spearman(pairs.map((p) => p.kr), pairs.map((p) => p.d))),
       meanResidual: Math.round(mean(pairs.map((p) => p.d - p.kr))),
@@ -172,8 +175,15 @@ const good = main.filter(goodCoverage);
 const variantRow = (label: string, rows: StageScore[]) => ({ variant: label, ...pick(groupStats(rows)) });
 function pick(g: GroupStats) { return { etaper: g.etaper, rho: g.rho, rhoCi: g.rhoCi, top10: g.top10, medWinnerRank: g.medWinnerRank, capModel: g.capModel, capStage: g.capStage, capForm: g.capForm, capHindsight: g.capHindsight }; }
 const calByProfile = (rows: StageScore[]) => Object.fromEntries(Object.entries(byProfile(rows)).map(([k, g]) => [k, { etaper: g.etaper, rho: g.rho }]));
+// etaper, hvor regel-kr ændrer sig, fordi etapefilen har flere felter end placeringen
+const pickDiff = (p: StageScore['captain'], s: StageScore['captain'] = p) => ({ navn: p?.name ?? null, etapedel: s?.stageKr ?? null, regelKr: p?.kr ?? null });
+const ruleDiff = main.filter((r) => r.ruleCoverage !== 'etapedel').map((r) => ({
+  raceId: r.raceId, stageNo: r.stageNo, daekning: r.ruleCoverage, dele: r.ruleParts,
+  fladensKaptajn: pickDiff(r.captain), etapeKaptajn: pickDiff(r.stageCaptain), staerkesteForm: pickDiff(r.formCaptain),
+  bagklogskab: { ...pickDiff(r.hindsight, r.hindsightStage), etapedelNavn: r.hindsightStage?.name ?? null },
+}));
 const result = {
-  description: 'Flerløbs-backtest (npm run backtest:multi): motoren no-lookahead pr. etape på alle løb i fixtures/pcs. Hovedkørsel = neutralt felt (startliste, pris/ejerandel 0), form fra alle resultater før etapens dato, ingen faktisk GC. Regel-kr = etapeplacering+målpoint+holdbonus/TTT-hold+udgået-straf (UDEN klassement, trøjer, sen ankomst). Deterministisk — grundlinje ved modelændringer.',
+  description: 'Flerløbs-backtest (npm run backtest:multi): motoren no-lookahead pr. etape på alle løb i fixtures/pcs. Hovedkørsel = neutralt felt (startliste, pris/ejerandel 0), form fra alle resultater før etapens dato, ingen faktisk GC. Regel-kr = etapeplacering+målpoint+holdbonus/TTT-hold+udgået-straf, plus klassement, trøjer, dagens point og sen ankomst på de etaper, hvor etapefilen har felterne (ruleCoverage). Deterministisk — grundlinje ved modelændringer.',
   method: {
     rho: 'Spearman(afrundet expΔ, −placering) over feltet i etapens resultatliste; ikke-fuldførte = sidstepladsen (som scripts/backtest.ts)',
     ci: 'percentil-bootstrap (2000 træk, seedet) af ρ-gennemsnittet over etaper; intet interval ved < 2 etaper',
@@ -182,8 +192,10 @@ const result = {
     captains: 'captain = fladens kaptajn (max expΔ + GC + trøjer); stageCaptain = max expΔ (etape-kanalen, det regel-kr måler); formCaptain = referencereglen; hindsight = højeste regel-kr i feltet',
     captainRef: 'referenceregel: rytteren med stærkest rå form (recency-vægtet, alle profiler) — profil-blind',
     ruleKrIncluded: ['etapeplacering 1-15', 'målpoint × 3.000 (motorens pointskala pr. profil)', 'holdbonus hold 1/2/3 (60/30/20k)', 'TTT holdplads 1-5', 'DNF −50k / DNS −100k (OTL/DSQ som DNF)'],
-    ruleKrMissing: ['sammenlagt (GC 1-10)', 'trøjer', 'sen ankomst (−3k/min)', 'mellemspurter/KOM-point undervejs', 'mest angrebsivrige'],
+    ruleKrWhenPresent: ['sammenlagt 1-10 + gul trøje', 'point-/bjerg-/ungdomstrøje (udledt bærer)', 'dagens spurt-/bjergpoint (erstatter målpoint)', 'sen ankomst (−3k/min, maks −90k)', 'mest angrebsivrige', 'faktisk holdrangering på TTT'],
+    ruleCoverage: 'fuld = klassement + trøjer + dagens point + sen ankomst; delvis = nogle af dem; etapedel = kun ruleKrIncluded. kr = med de dele, der findes; stageKr/stageOnly = kun etapedelen, sammenlignelig på alle etaper.',
   },
+  ruleKrCoverage: { ...groupStats(main).ruleCoverage, etaperMedEkstraFelter: ruleDiff, udeladteHistorikEtaper: ds.skipped },
   stages: main,
   summary: {
     alle: { byProfile: byProfile(main), byRace: byRace(main) },
@@ -213,8 +225,12 @@ table('Pr. profil — UDEN TdF 2026', result.summary.udenTdf2026.byProfile);
 table(`Pr. profil — kun god form-dækning (cov3 ≥ ${r3(COVERAGE_MIN)} og covProfile ≥ ${r3(PROFILE_COVERAGE_MIN)})`, result.summary.godDaekning.byProfile);
 table(`Pr. profil — god dækning, UDEN TdF 2026`, result.summary.godDaekning.udenTdf2026);
 table('Pr. løb', result.summary.alle.byRace);
-console.log('\n=== Regel-kr-kaptajntest (sum over etaper; UDEN klassement/trøjer/sen ankomst) ===');
+console.log('\n=== Regel-kr-kaptajntest (sum over etaper; klassement/trøjer/sen ankomst kun hvor felterne findes) ===');
 console.table(Object.fromEntries(Object.entries(result.summary.alle.byRace).concat([['ALLE', result.summary.alle.byProfile.ALLE]]).map(([k, g]) => [k, { etaper: g.etaper, 'fladens kaptajn': g.capModel, 'etape-kaptajn (max expΔ)': g.capStage, 'stærkeste form': g.capForm, bagklogskab: g.capHindsight, 'etape/bagklog': r3(g.capStage / g.capHindsight), 'form/bagklog': r3(g.capForm / g.capHindsight) }])));
+const cov = result.ruleKrCoverage;
+console.log(`\nRegel-kr-dækning: ${cov.fuld} etaper med fuld regel-kr · ${cov.delvis} delvis · ${cov.etapedel} kun etapedelen (af ${main.length}).`);
+if (ruleDiff.length) console.table(ruleDiff.map((d) => ({ løb: d.raceId, E: d.stageNo, dækning: d.daekning, dele: d.dele.join('+'), 'fladens kap.': `${d.fladensKaptajn.etapedel} → ${d.fladensKaptajn.regelKr}`, 'etape-kap.': `${d.etapeKaptajn.etapedel} → ${d.etapeKaptajn.regelKr}`, 'form-kap.': `${d.staerkesteForm.etapedel} → ${d.staerkesteForm.regelKr}`, bagklogskab: `${d.bagklogskab.etapedel} → ${d.bagklogskab.regelKr}` })));
+if (ds.skipped.length) console.log(`Udeladt fra fixtures/pcs-history: ${ds.skipped.join(' | ')}`);
 console.log('\n=== Kalibrering TdF 2026 (E1–18) ===');
 console.table(result.calibrationTdf2026.variants.map((v) => ({ variant: v.variant, etaper: v.etaper, 'ρ': v.rho, '95%-int': v.rhoCi ? `${v.rhoCi[0]}..${v.rhoCi[1]}` : '–', top10: v.top10, vinderRang: v.medWinnerRank, kapKr: v.capModel, etapeKapKr: v.capStage })));
 console.table(result.calibrationTdf2026.perStage);

@@ -14,9 +14,10 @@ import {
 } from './validate.js';
 import { snapshotPath, stagePath, riderPath, parseStageField, isYear, isStageNo, DIRS, PathError } from './paths.js';
 import { gitBlobSha, listDir, type Store } from './github.js';
+import { ingestRace } from './race.js';
 
-export type Kind = 'holdet' | 'pcs-result' | 'pcs-riders';
-export const KINDS: Kind[] = ['holdet', 'pcs-result', 'pcs-riders'];
+export type Kind = 'holdet' | 'pcs-result' | 'pcs-riders' | 'pcs-race';
+export const KINDS: Kind[] = ['holdet', 'pcs-result', 'pcs-riders', 'pcs-race'];
 
 export interface IngestFields {
   kind: string;
@@ -58,12 +59,13 @@ export interface ProcessOptions { now?: Date; /** erstatter config/races.json's 
 export async function processIngest(f: IngestFields, store: Store, opts: ProcessOptions = {}): Promise<Receipt> {
   const now = opts.now ?? new Date();
   const gameById = (id: number) => (opts.games ? opts.games.find((g) => g.gameId === id) ?? null : configGame(id));
-  if (!KINDS.includes(f.kind as Kind)) return red('Ukendt type indsendelse', ['Feltet "kind" skal være holdet, pcs-result eller pcs-riders.'], 400);
+  if (!KINDS.includes(f.kind as Kind)) return red('Ukendt type indsendelse', ['Feltet "kind" skal være holdet, pcs-result, pcs-riders eller pcs-race.'], 400);
   const p = parseJsonText(f.payload ?? '');
   if (!p.ok) return red('Data kunne ikke læses', [p.why === 'tom' ? 'Der kom ingen data med. Kør bogmærket igen.' : `Det er ikke gyldig JSON (${p.detail}). Kør bogmærket igen, eller kopiér hele teksten.`], 400);
   try {
     if (f.kind === 'holdet') return await ingestHoldet(p.json, f, store, gameById);
     if (f.kind === 'pcs-result') return await ingestStage(p.json, f, store);
+    if (f.kind === 'pcs-race') return await ingestRace(p.json, store, !!f.force);
     return await ingestRiders(p.json, store, now);
   } catch (e) {
     if (e instanceof PathError) return red('Ugyldigt løb eller etape', [e.message], 400);

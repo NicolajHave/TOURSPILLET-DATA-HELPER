@@ -31,6 +31,8 @@
   .kv.green .banner{background:var(--ok)} .kv.yellow .banner{background:var(--warn)} .kv.red .banner{background:var(--bad)}
   .kv .body{padding:14px 18px} .kv .fix input{width:5em;flex:none}
   .kv details{font-size:14px;color:#444} .kv code{word-break:break-all}
+  .scroll{overflow-x:auto} table.diag{border-collapse:collapse;font-size:14px;margin:10px 0} .diag th,.diag td{padding:4px 8px;border-bottom:1px solid var(--line);text-align:left}
+  .kv pre{white-space:pre-wrap;font:12px/1.4 ui-monospace,monospace;max-height:340px;overflow:auto}
   #pasteMsg{margin-top:8px;font-weight:600}
   [hidden]{display:none!important}
 </style>
@@ -64,7 +66,7 @@
 <label for="game">Holdet-spil</label>
 <select id="game"></select>
 <ol>
-  <li>Træk de tre blå knapper op i bogmærkelinjen (på mobil: tryk "Kopiér" og lav et bogmærke med teksten som adresse). Det skal kun gøres én gang — også hvis koden skiftes.</li>
+  <li>Træk de blå knapper op i bogmærkelinjen (på mobil: tryk "Kopiér" og lav et bogmærke med teksten som adresse). Det skal kun gøres én gang — også hvis koden skiftes.</li>
   <li>Om aftenen: først "PCS-etaperesultat" på etapens side, så "Holdet-priser" på holdet.dk.</li>
   <li>Hvert klik åbner denne side i en ny fane med en kvittering: grøn, gul eller rød.</li>
 </ol>
@@ -72,6 +74,7 @@
   <div class="bm"><a id="bm-pcsResult" href="#">PCS-etaperesultat</a><span class="what">På procyclingstats.com, etapens resultatside (…/stage-12).</span><button type="button" class="ghost" data-copy="bm-pcsResult">Kopiér</button></div>
   <div class="bm"><a id="bm-holdet" href="#">Holdet-priser</a><span class="what">På holdet.dk, logget ind. Priserne efter aftenens etape.</span><button type="button" class="ghost" data-copy="bm-holdet">Kopiér</button></div>
   <div class="bm"><a id="bm-pcsRiders" href="#">PCS-ryttertyper</a><span class="what">Kun før et nyt løb: på løbets startliste. Henter alle ryttere (ca. 3 min).</span><button type="button" class="ghost" data-copy="bm-pcsRiders">Kopiér</button></div>
+  <div class="bm"><a id="bm-pcsRace" href="#">Hent helt løb</a><span class="what">Kun til backtesten: på en PCS-side for et afsluttet etapeløb. Ca. 5 sider pr. etape, 1 pr. sekund (21 etaper: ca. 2 min). Kan stoppes og fortsættes.</span><button type="button" class="ghost" data-copy="bm-pcsRace">Kopiér</button></div>
 </div>
 <p class="mut" id="bmNote"></p>
 </main>
@@ -83,7 +86,7 @@
   const KEY = 'tourspilletSecret', GKEY = 'tourspilletGameId';
   // Kun disse oprindelser må aflevere data (bogmærkerne kører på dem).
   const ALLOWED = ['https://www.holdet.dk', 'https://holdet.dk', 'https://nexus-app-fantasy.holdet.dk', 'https://www.procyclingstats.com', 'https://procyclingstats.com'];
-  const KINDS = ['holdet', 'pcs-result', 'pcs-riders'];
+  const KINDS = ['holdet', 'pcs-result', 'pcs-riders', 'pcs-race'];
   const MAX_CHARS = 30_000_000, PORTION_CHARS = 1_500_000;
   const $ = (id) => document.getElementById(id);
   const el = (tag, props, ...kids) => { const e = document.createElement(tag); Object.assign(e, props || {}); for (const k of kids) e.append(k); return e; };
@@ -92,10 +95,11 @@
   const store = { get: (k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* privat tilstand */ } } };
 
   // ---------- status: spørger kun om endpointet er sat op (ingen kode sendes)
-  fetch('/api/ingest', { method: 'GET', headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store' })
+  // ready: true/false; null = serveren kunne ikke nås
+  const readyP = fetch('/api/ingest', { method: 'GET', headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store' })
     .then((r) => r.ok ? r.json() : Promise.reject(r.status))
-    .then((j) => { const s = $('status'); if (j.ready) { s.textContent = 'Indsendelse er klar ✓'; s.className = 'ok'; } else { s.textContent = 'Indsendelse er ikke sat op endnu — se README ("Aftenen på to klik").'; s.className = 'bad'; } })
-    .catch(() => { const s = $('status'); s.textContent = 'Kunne ikke nå serveren (/api/ingest). Er siden udrullet på Vercel?'; s.className = 'bad'; });
+    .then((j) => { const s = $('status'); if (j.ready) { s.textContent = 'Indsendelse er klar ✓'; s.className = 'ok'; } else { s.textContent = 'Indsendelse er ikke sat op endnu — se README ("Aftenen på to klik").'; s.className = 'bad'; } return !!j.ready; })
+    .catch(() => { const s = $('status'); s.textContent = 'Kunne ikke nå serveren (/api/ingest). Er siden udrullet på Vercel?'; s.className = 'bad'; return null; });
 
   // ---------- kode og bogmærker (bogmærkerne indeholder IKKE koden)
   const sel = $('game');
@@ -106,7 +110,7 @@
   secretInput.value = store.get(KEY);
   const renderBookmarks = () => {
     $('bmNote').textContent = BM ? `Bogmærkerne er lavet til ${location.origin} og spil ${sel.value}. Lav dem kun igen, hvis du skifter spil.` : 'Bogmærke-koden mangler (public/bookmarklets.js).';
-    for (const k of ['holdet', 'pcsResult', 'pcsRiders']) {
+    for (const k of ['holdet', 'pcsResult', 'pcsRiders', 'pcsRace']) {
       const a = $('bm-' + k);
       if (!BM) { a.setAttribute('href', '#'); continue; }
       const cfg = JSON.stringify({ origin: location.origin, gameId: Number(sel.value) });
@@ -170,12 +174,20 @@
   };
   async function submit(req) {
     $('wait').hidden = true;
+    // helt løb: vis diagnosen med det samme; er serveren ikke sat op, tilbydes filen
+    if (req.kind === 'pcs-race' && req.race && !req.shown) {
+      req.shown = true;
+      const ready = await readyP;
+      showDiagnosis(req.race, ready);
+      if (!ready) return;
+    }
     if (!store.get(KEY)) {
       pending = req;
       showReceipt({ tone: 'yellow', title: 'Skriv din kode først', lines: ['Dataene er modtaget. Skriv koden under "Din kode" og tryk Gem — så sendes de.'] }, req);
       secretInput.focus();
       return;
     }
+    if (req.kind === 'pcs-race' && req.race) { await submitRace(req.race); return; }
     // ryttertyper: i portioner (hver sin kvittering), ellers én indsendelse
     if (req.kind === 'pcs-riders' && Array.isArray(req.riders)) {
       const portions = [[]]; let size = 0;
@@ -194,6 +206,54 @@
     showReceipt(rc, req);
   }
 
+  // ---------- helt løb: diagnose, download og portioner
+  const raceId = (race) => `${race.race.slug}-${race.race.year}`.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 60);
+  const downloadRace = (race) => {
+    const blob = new Blob([JSON.stringify({ tourspillet: 1, kind: 'pcs-race', payload: race })], { type: 'application/json' });
+    const a = el('a', { href: URL.createObjectURL(blob), download: `${raceId(race)}-helt-loeb.json` });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  };
+  const FOUND = [['placeret', 'Ryttere'], ['tidsafstande', 'Tid'], ['klassement', 'Klassement'], ['point', 'Point'], ['bjerg', 'Bjerg'], ['ungdom', 'Ungdom'], ['holdtider', 'Holdtider'], ['angrebsivrige', 'Angreb'], ['dato', 'Dato']];
+  function showDiagnosis(race, ready) {
+    const rows = race.stages.map((s) => ({ n: s && s.stage ? s.stage.stageNo : '?', d: (s && s.diagnose) || {} }));
+    const planned = Array.isArray(race.plannedStages) ? race.plannedStages.length : rows.length;
+    const ok = rows.filter((r) => r.d.complete === true).length;
+    const all = ok === rows.length && rows.length >= planned;
+    const body = el('div', { className: 'body' });
+    body.append(el('p', { textContent: ready ? 'Dataene sendes nu — kvitteringen kommer ovenfor.' : ready === false ? 'Indsendelse er ikke sat op i Vercel endnu. Download løbet, og læg filen ind i en session (npm run import:race -- <fil>).' : 'Serveren kunne ikke nås. Download løbet, så intet går tabt.' }));
+    body.append(el('button', { type: 'button', id: 'dlRace', className: ready ? 'ghost' : '', textContent: 'Download løbet som én fil', onclick: () => downloadRace(race) }));
+    const t = el('table', { className: 'diag' });
+    t.append(el('tr', {}, el('th', { textContent: 'Etape' }), ...FOUND.map(([, l]) => el('th', { textContent: l })), el('th', { textContent: 'Mangler' })));
+    for (const r of rows) {
+      const f = r.d.found || {};
+      t.append(el('tr', {}, el('td', { textContent: String(r.n) }), ...FOUND.map(([k]) => el('td', { textContent: f[k] === true ? '✓' : !f[k] ? '–' : String(f[k]) })), el('td', { textContent: Array.isArray(r.d.missing) ? (r.d.missing.join(', ') || 'intet') : '?' })));
+    }
+    body.append(el('div', { className: 'scroll' }, t));
+    // sidernes tabeller: det, der skal til for at rette fangsten
+    const tech = rows.map((r) => [`ETAPE ${r.n}`, ...(Array.isArray(r.d.notes) ? r.d.notes : []).map((x) => `  ${x}`), ...Object.entries(r.d.pages || {}).map(([u, st]) => `  ${st} ${u}`),
+      ...Object.entries(r.d.tables || {}).flatMap(([k, ts]) => (Array.isArray(ts) ? ts : []).map((x) => `  [${k}] tabel ${x.i}: ${x.rows} rækker, ${x.riders} ryttere, ${x.teams} hold · ${x.head} · ${x.where}`))].join('\n')).join('\n\n');
+    const pre = el('pre', { textContent: tech });
+    const cp = el('button', { type: 'button', className: 'ghost', textContent: 'Kopiér diagnosen', onclick: async () => { try { await navigator.clipboard.writeText(tech); cp.textContent = 'Kopieret ✓'; } catch (e) { cp.textContent = 'Kunne ikke kopiere'; } } });
+    body.append(el('details', {}, el('summary', { textContent: 'Hvad siderne indeholdt (til fejlretning)' }), cp, pre));
+    $('kvs').prepend(el('section', { className: 'kv diagnose ' + (all ? 'green' : 'yellow') },
+      el('div', { className: 'banner' }, el('div', { className: 'icon', textContent: all ? '✓' : '!' }), el('h2', { textContent: `${race.race.slug} ${race.race.year}: ${rows.length} af ${planned} etaper hentet, ${ok} komplette` })), body));
+  }
+  async function submitRace(race) {
+    const portions = [[]]; let size = 0;
+    for (const s of race.stages) { const n = JSON.stringify(s).length; if (size + n > PORTION_CHARS && portions.at(-1).length) { portions.push([]); size = 0; } portions.at(-1).push(s); size += n; }
+    for (let i = 0; i < portions.length; i++) {
+      $('wait').hidden = false; $('wait').textContent = `Sender portion ${i + 1} af ${portions.length}…`;
+      const { stages: _all, overview, startlist, ...meta } = race;
+      const p = { ...meta, ...(i === 0 ? { overview, startlist } : {}), stages: portions[i], ...(portions.length > 1 ? { portion: { i: i + 1, n: portions.length } } : {}) };
+      const one = { kind: 'pcs-race', payload: JSON.stringify(p) };
+      const rc = await post(one);
+      showReceipt(rc, one);
+      if (rc.tone === 'red' && !rc.kind) break; // forkert kode/server nede: resten vil fejle ens
+    }
+    $('wait').hidden = true;
+  }
+
   /** Utroværdige data (fra en fremmed side eller indsat) → en indsendelse, eller null. */
   const toRequest = (kind, payload, gameId) => {
     if (!KINDS.includes(kind)) return null;
@@ -202,6 +262,7 @@
     if (text.length > MAX_CHARS) return null;
     const req = { kind, payload: text };
     if (kind === 'holdet') { const g = String(gameId ?? sel.value); if (!/^\d{1,6}$/.test(g)) return null; req.gameId = g; }
+    if (kind === 'pcs-race') { if (!Array.isArray(payload.stages) || !payload.stages.length || !payload.race) return null; return { kind, race: payload }; }
     if (kind === 'pcs-riders') { if (!Array.isArray(payload)) return null; req.riders = payload; delete req.payload; }
     return req;
   };
@@ -209,6 +270,7 @@
     if (j && j.tourspillet === 1) return toRequest(String(j.kind), j.payload, j.gameId);
     if (Array.isArray(j)) return toRequest('pcs-riders', j);
     if (j && Array.isArray(j.items) && j._embedded) return toRequest('holdet', j, sel.value);
+    if (j && Array.isArray(j.stages) && j.race) return toRequest('pcs-race', j);
     if (j && Array.isArray(j.results) && j.race) return toRequest('pcs-result', j);
     if (j && j.rider && Array.isArray(j.results)) return toRequest('pcs-riders', [j]);
     return null;
@@ -237,18 +299,18 @@
   const hash = location.hash;
   if (hash === '#indsaet') pasteMode();
   if (hash.startsWith('#modtag')) {
-    const riders = hash === '#modtag-ryttere';
+    const riders = hash === '#modtag-ryttere', race = hash === '#modtag-loeb', slow = riders || race;
     const opener = window.opener;
     if (!opener) {
       pasteMode('Siden, du kom fra, tillod ikke direkte aflevering. Bogmærket har kopieret dataene — indsæt dem her og tryk Send.');
     } else {
       $('wait').hidden = false;
-      $('wait').textContent = riders ? 'Venter på ryttertyperne fra PCS-fanen (ca. 1 rytter pr. sekund — lad begge faner være åbne)…' : 'Venter på data fra bogmærket…';
+      $('wait').textContent = race ? 'Venter på løbet fra PCS-fanen (ca. 1 side pr. sekund, 5 sider pr. etape — lad begge faner være åbne)…' : riders ? 'Venter på ryttertyperne fra PCS-fanen (ca. 1 rytter pr. sekund — lad begge faner være åbne)…' : 'Venter på data fra bogmærket…';
       let got = false;
       const hello = () => { for (const o of ALLOWED) { try { opener.postMessage({ type: 'tourspillet-klar' }, o); } catch (e) { /* lukket */ } } };
       hello();
       const timer = setInterval(() => { if (!got) hello(); }, 500);
-      const giveUp = setTimeout(() => { if (!got) { clearInterval(timer); pasteMode('Data kom ikke frem direkte. Bogmærket har kopieret dem — indsæt dem her og tryk Send.'); } }, riders ? 20 * 60 * 1000 : 20 * 1000);
+      const giveUp = setTimeout(() => { if (!got) { clearInterval(timer); pasteMode('Data kom ikke frem direkte. Bogmærket har kopieret dem — indsæt dem her og tryk Send.'); } }, slow ? 60 * 60 * 1000 : 20 * 1000);
       window.addEventListener('message', (e) => {
         if (got || !ALLOWED.includes(e.origin) || e.source !== opener) return; // kun bogmærkets fane, kun kendte sider
         const d = e.data;

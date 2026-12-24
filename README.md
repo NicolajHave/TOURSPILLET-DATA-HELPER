@@ -108,8 +108,8 @@ opdateret ca. 2 minutter efter.
   etaperesultat — derfor PCS først. Kan det ikke afgøres sikkert (fx anden
   holdet-indsendelse samme aften), spørger kvitteringen: "ny udgave af etape N
   eller efter etape N+1?". Det kan også rettes i kvitteringen bagefter.
-- **Bogmærkerne** laves på `/indsend.html`: skriv koden, tryk Gem, og træk de
-  tre knapper op i bogmærkelinjen. Bogmærkerne indeholder **ikke** koden, så de
+- **Bogmærkerne** laves på `/indsend.html`: skriv koden, tryk Gem, og træk
+  knapperne op i bogmærkelinjen. Bogmærkerne indeholder **ikke** koden, så de
   skal ikke laves om, hvis koden skiftes (kun hvis du skifter holdet-spil).
 - **Sådan sendes data:** bogmærket åbner indsend-siden og afleverer dataene
   direkte til den. Indsend-siden sender dem med koden fra din browser. Koden
@@ -153,6 +153,31 @@ opdateret ca. 2 minutter efter.
 
 Koden står kun i Vercel og i din browser (indsend-siden) — aldrig i repoet,
 i bogmærkerne eller på andre sider.
+
+## Hent et helt løb til backtesten
+Bogmærket **Hent helt løb** henter et afsluttet etapeløb fra PCS: oversigt,
+startliste og 5 sider pr. etape (resultat, klassement, point, bjerg, ungdom), én
+side ad gangen, ca. 1 i sekundet. 8 etaper = 42 sider (ca. 1 min), 21 etaper =
+107 sider (ca. 2 min) plus svartid.
+
+1. Åbn `/indsend.html`, og træk **Hent helt løb** op i bogmærkelinjen (én gang).
+2. Gå til en side for løbet på procyclingstats.com (fx en etape), og tryk på
+   bogmærket. Lad begge faner være åbne. **Stop** gemmer fremdriften; tryk på
+   bogmærket igen for at fortsætte.
+3. *Er indsendelse sat op i Vercel:* data sendes selv, og kvitteringen kommer.
+   *Er den ikke:* tryk **Download løbet som én fil**, læg filen i repoet, og kør
+   `npm run import:race -- <fil>`. Samme kontrol, samme filer. Commit
+   `fixtures/pcs-history/`.
+4. Læs diagnosen. **Grøn** = alle felter fundet på alle etaper. **Gul** = gemt,
+   men den nævner, hvad der mangler. Er noget gult, så tryk "Kopiér diagnosen" —
+   den viser, hvilke tabeller siderne havde, så fangsten kan rettes.
+5. `npm run backtest:multi` tager løbet med.
+
+Løb, der kan hentes, står i `historyRaces` i `config/races.json`
+(`stagesUnverified` = etapeantallet er ikke bekræftet). `build:web` læser aldrig
+`fixtures/pcs-history`, så et ufuldstændigt løb kan ikke stoppe eller ændre
+værktøjet; `npm run validate` giver højst advarsler for det. Test:
+`npm run e2e:race`.
 
 ## Flerløbs-backtest (`npm run backtest:multi`)
 Motoren no-lookahead på **alle** løb i `fixtures/pcs/` (TdF 2025, Vuelta 2025,
