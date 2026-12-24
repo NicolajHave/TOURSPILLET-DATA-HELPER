@@ -14,7 +14,7 @@ import type { Dataset, StageData } from './dataset';
 import { stagesOf } from './dataset';
 import { formAsOf, type FormAsOf, type HistoryIndex, type RiderIdentity } from './history';
 import { neutralField, neutralRaw } from './field';
-import { stageRuleKr, type RuleKr } from './ruleKr';
+import { fullRuleKr, type FullRuleKr, type RuleCoverage, type RulePart } from './ruleKr';
 import { spearman, r3 } from './stats';
 
 /** Syntetiske person-id'er for ryttere uden holdet-id (stabile: sorteret slug-indeks). */
@@ -112,7 +112,8 @@ export const PROFILE_INPUTS: Record<string, string[]> = {
   mountain: ['mountain'], itt: ['itt'], ttt: ['itt'],
 };
 
-export interface CaptainPick { name: string; slug: string | null; kr: number | null; place: number | string | null }
+/** kr = regel-kr med de dele, etapen har felter til; stageKr = kun etapedelen (findes altid). */
+export interface CaptainPick { name: string; slug: string | null; kr: number | null; stageKr: number | null; place: number | string | null }
 
 export interface StageScore {
   raceId: string;
@@ -137,21 +138,32 @@ export interface StageScore {
   stageCaptain: CaptainPick | null;
   formCaptain: CaptainPick | null;
   hindsight: CaptainPick | null;
+  /** højeste regel-kr i feltet, når kun etapedelen tælles. */
+  hindsightStage: CaptainPick | null;
+  /** hvor meget af regel-kr etapens felter rækker til. */
+  ruleCoverage: RuleCoverage;
+  ruleParts: RulePart[];
 }
 
-const pickOf = (row: Row | null | undefined, slugOf: (r: Row) => string | null, kr: Map<string, RuleKr>, rankOf: Map<string, number | null>, statusOf: Map<string, string>): CaptainPick | null => {
+/** Forrige etape i løbet til dagens point: E(N−1), eller null hvis den mangler. */
+export function ruleContext(ds: Dataset, st: StageData): { prev: StageData | null; isFirst: boolean } {
+  const all = stagesOf(ds, st.raceId);
+  return { prev: all.find((s) => s.stageNo === st.stageNo - 1) ?? null, isFirst: all[0]?.stageNo === st.stageNo && st.stageNo <= 1 };
+}
+
+const pickOf = (row: Row | null | undefined, slugOf: (r: Row) => string | null, kr: Map<string, FullRuleKr>, rankOf: Map<string, number | null>, statusOf: Map<string, string>): CaptainPick | null => {
   if (!row) return null;
   const slug = slugOf(row);
   const v = slug ? kr.get(slug) : undefined;
   const rk = slug ? rankOf.get(slug) : undefined;
-  return { name: row.name, slug, kr: v ? v.kr : null, place: rk != null ? rk : slug && statusOf.has(slug) ? statusOf.get(slug)! : null };
+  return { name: row.name, slug, kr: v ? v.kr : null, stageKr: v ? v.stageKr : null, place: rk != null ? rk : slug && statusOf.has(slug) ? statusOf.get(slug)! : null };
 };
 
 /** Mål én forudsigelse mod etapens faktiske resultat (samme definitioner som
  *  scripts/backtest.ts: ev = afrundet expΔ, ikke-fuldførte = sidstepladsen,
  *  ρ = Spearman(ev, −placering)). `knownIds` = id'erne i feltgrundlaget (til
  *  backtest.ts' nFin: placerede ryttere, der kan kobles). */
-export function scoreStage(stage: StageData, board: Board, slugOfId: Map<number, string>, form: FormAsOf | null): StageScore {
+export function scoreStage(stage: StageData, board: Board, slugOfId: Map<number, string>, form: FormAsOf | null, ctx: { prev: StageData | null; isFirst: boolean } = { prev: null, isFirst: false }): StageScore {
   const slugOf = (r: Row) => slugOfId.get(r.personId) ?? null;
   const rankOf = new Map<string, number | null>(), statusOf = new Map<string, string>();
   for (const r of stage.results) { rankOf.set(r.slug, r.rank); statusOf.set(r.slug, r.status); }
@@ -166,9 +178,11 @@ export function scoreStage(stage: StageData, board: Board, slugOfId: Map<number,
   const top10 = new Set(inRace.filter((r) => (rankOf.get(slugOf(r)!) ?? Infinity) <= 10));
   const top10hit = byEv.slice(0, 10).filter((r) => top10.has(r)).length;
   const winner = inRace.find((r) => rankOf.get(slugOf(r)!) === 1) ?? null;
-  const kr = stageRuleKr(stage);
+  const { kr, coverage, parts } = fullRuleKr(stage, ctx.prev, ctx.isFirst);
   const krOf = (r: Row) => kr.get(slugOf(r)!)?.kr ?? -Infinity;
   const hind = inRace.length ? inRace.reduce((a, b) => (krOf(b) > krOf(a) ? b : a), inRace[0]) : null;
+  const stageKrOf = (r: Row) => kr.get(slugOf(r)!)?.stageKr ?? -Infinity;
+  const hindStage = inRace.length ? inRace.reduce((a, b) => (stageKrOf(b) > stageKrOf(a) ? b : a), inRace[0]) : null;
   // REFERENCE: stærkeste rå form uanset profil (ved lighed: boardets rækkefølge)
   const elig = board.eligible;
   const formCap = elig.length ? elig.reduce((a, b) => (b.form > a.form ? b : a), elig[0]) : null;
@@ -192,5 +206,7 @@ export function scoreStage(stage: StageData, board: Board, slugOfId: Map<number,
     stageCaptain: pickOf(stageCap, slugOf, kr, rankOf, statusOf),
     formCaptain: pickOf(formCap, slugOf, kr, rankOf, statusOf),
     hindsight: pickOf(hind, slugOf, kr, rankOf, statusOf),
+    hindsightStage: pickOf(hindStage, slugOf, kr, rankOf, statusOf),
+    ruleCoverage: coverage, ruleParts: parts,
   };
 }

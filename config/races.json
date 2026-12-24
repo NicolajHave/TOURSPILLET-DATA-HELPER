@@ -1,15 +1,149 @@
 {
-  "_note": "Al løb/år-viden ét sted. games: holdet-spil (gameId → løb + år; firstStage 0 = løbet starter med prolog, 1 = etape 1 er første etape, og etape 0 betyder da priserne før løbet). races: kendte løb (filnavns-slug → navn, antal etaper, evt. PCS' andre slugs for samme løb). Indsendelse accepterer kun løb, der står her.",
+  "_note": "Al løb/år-viden ét sted. games: holdet-spil (gameId → løb + år; firstStage 0 = løbet starter med prolog, 1 = etape 1 er første etape, og etape 0 betyder da priserne før løbet). races: kendte løb (filnavns-slug → navn, antal etaper, evt. PCS' andre slugs for samme løb). Indsendelse accepterer kun løb, der står her. historyRaces: afsluttede løb til flerløbs-backtesten (\"Hent helt løb\"-bogmærket → fixtures/pcs-history/, ikke produktionsdata). stagesUnverified: true = antal etaper/prolog er ikke bekræftet — tjek mod PCS' etapeoversigt ved første hentning.",
   "defaultGameId": 618,
   "games": [
-    { "gameId": 618, "race": "tour-de-france", "year": 2026, "firstStage": 1 },
-    { "gameId": 622, "race": "dauphine", "year": 2026, "firstStage": 1 }
+    {
+      "gameId": 618,
+      "race": "tour-de-france",
+      "year": 2026,
+      "firstStage": 1
+    },
+    {
+      "gameId": 622,
+      "race": "dauphine",
+      "year": 2026,
+      "firstStage": 1
+    }
   ],
   "races": {
-    "tour-de-france": { "name": "Tour de France", "stages": 21 },
-    "dauphine": { "name": "Dauphiné", "stages": 8, "pcsSlugs": ["tour-auvergne-rhone-alpes"] },
-    "tour-de-suisse": { "name": "Tour de Suisse", "stages": 8 },
-    "vuelta-a-espana": { "name": "Vuelta a España", "stages": 21 },
-    "giro-d-italia": { "name": "Giro d'Italia", "stages": 21 }
-  }
+    "tour-de-france": {
+      "name": "Tour de France",
+      "stages": 21
+    },
+    "dauphine": {
+      "name": "Dauphiné",
+      "stages": 8,
+      "pcsSlugs": [
+        "tour-auvergne-rhone-alpes"
+      ]
+    },
+    "tour-de-suisse": {
+      "name": "Tour de Suisse",
+      "stages": 8
+    },
+    "vuelta-a-espana": {
+      "name": "Vuelta a España",
+      "stages": 21
+    },
+    "giro-d-italia": {
+      "name": "Giro d'Italia",
+      "stages": 21
+    },
+    "itzulia-basque-country": {
+      "name": "Itzulia Basque Country",
+      "stages": 6
+    },
+    "paris-nice": {
+      "name": "Paris-Nice",
+      "stages": 8
+    },
+    "tirreno-adriatico": {
+      "name": "Tirreno-Adriatico",
+      "stages": 7
+    },
+    "tour-de-romandie": {
+      "name": "Tour de Romandie",
+      "stages": 6
+    },
+    "volta-a-catalunya": {
+      "name": "Volta a Catalunya",
+      "stages": 7
+    },
+    "tour-de-pologne": {
+      "name": "Tour de Pologne",
+      "stages": 7
+    }
+  },
+  "historyRaces": [
+    {
+      "race": "giro-d-italia",
+      "year": 2026,
+      "stages": 21,
+      "firstStage": 1,
+      "stagesUnverified": true
+    },
+    {
+      "race": "giro-d-italia",
+      "year": 2025,
+      "stages": 21,
+      "firstStage": 1
+    },
+    {
+      "race": "dauphine",
+      "year": 2025,
+      "stages": 8,
+      "firstStage": 1
+    },
+    {
+      "race": "tour-de-suisse",
+      "year": 2025,
+      "stages": 8,
+      "firstStage": 1,
+      "stagesUnverified": true
+    },
+    {
+      "race": "itzulia-basque-country",
+      "year": 2026,
+      "stages": 6,
+      "firstStage": 1,
+      "stagesUnverified": true
+    },
+    {
+      "race": "paris-nice",
+      "year": 2026,
+      "stages": 8,
+      "firstStage": 1,
+      "stagesUnverified": true
+    },
+    {
+      "race": "tirreno-adriatico",
+      "year": 2026,
+      "stages": 7,
+      "firstStage": 1,
+      "stagesUnverified": true
+    },
+    {
+      "race": "tour-de-romandie",
+      "year": 2026,
+      "stages": 5,
+      "firstStage": 0,
+      "stagesUnverified": true
+    },
+    {
+      "race": "volta-a-catalunya",
+      "year": 2026,
+      "stages": 7,
+      "firstStage": 1,
+      "stagesUnverified": true
+    },
+    {
+      "race": "tour-de-pologne",
+      "year": 2025,
+      "stages": 7,
+      "firstStage": 1,
+      "stagesUnverified": true
+    },
+    {
+      "race": "vuelta-a-espana",
+      "year": 2025,
+      "stages": 21,
+      "firstStage": 1
+    },
+    {
+      "race": "tour-de-france",
+      "year": 2025,
+      "stages": 21,
+      "firstStage": 1
+    }
+  ]
 }

@@ -24,6 +24,15 @@
 // kan kobles via koblingstabellen (fixtures/rider-map), og ingen person er to
 // form-ryttere.
 //
+// GRÆNSEN mellem produktion og backtest-data er MAPPEN:
+//   fixtures/pcs + holdet + riders  indgår i build:web → reglerne ovenfor gælder
+//                                   fuldt ud (FEJL stopper buildet).
+//   fixtures/pcs-history            hele historiske løb til backtest:multi. build:web
+//                                   læser dem ALDRIG, så et ufuldstændigt løb kan
+//                                   ikke gøre værktøjet forkert → højst ADVARSEL.
+//                                   Backtesten udelader selv etaper, der ikke består
+//                                   reglerne (src/backtest/dataset.ts).
+//
 // NO-LOOKAHEAD: buildWeb --as-of N validerer den MASKEREDE arbejdskopi (kun
 // viden om etape < N), og dato-tjekket (kørt men ikke uploadet) er slået fra.
 import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
@@ -32,9 +41,10 @@ import { fileURLToPath } from 'node:url';
 import { loadRiderMap, riderFileNames, type RiderMapIndex } from './lib/riderMap';
 import { buildFormHistory } from './lib/formHistory';
 import { selectActualGc } from './lib/gcGate';
-import { raceLabel } from '../src/ingest/races';
+import { raceLabel, historyRace, isGameRace } from '../src/ingest/races';
+import { stageMissing } from '../src/ingest/race';
 import {
-  parseJsonText, pcsStageSchemaErrors, summarizeStage, checkStageResult, snapshotSchemaErrors,
+  parseJsonText, pcsStageSchemaErrors, summarizeStage, checkStageResult, prevRankedBefore, snapshotSchemaErrors,
   snapshotPriceIssues, summarizeSnapshot, compareSnapshots, riderFileError, type StageSummary, type SnapSummary, type Parsed,
 } from '../src/ingest/validate';
 
@@ -84,6 +94,8 @@ export interface ValidateOptions {
   pcsDir?: string;
   holdetDir?: string;
   ridersDir?: string;
+  /** hele historiske løb (backtest-data). */
+  historyDir?: string;
   /** as-of-bygget: maskeret view; dato-tjekket slås fra. */
   asOf?: number | null;
   /** "i dag" til dato-tjekket (kørt men ikke uploadet); null = slå fra. */
@@ -266,6 +278,41 @@ export function validateFixtures(opts: ValidateOptions): ValidateReport {
         else if (v.mirrorsStage) add('INFO', MAP_RACE, MAP_YEAR, v.stageNo, 'gc-spejl', `Etape ${v.stageNo}: GC-top-10 = etapens top-10 (godkendt af gaten: ${v.reason}).`);
       }
       for (const m of sel.fuzzyNames) add('ADVARSEL', MAP_RACE, MAP_YEAR, null, 'kobling', `GC-navn ${m} koblet via fuzzy-navnematch (ikke i koblingstabellen).`);
+    }
+  }
+
+  // ---------------- historiske løb (backtest-data): aldrig FEJL ----------------
+  const HISTORY = opts.historyDir ?? join(root, 'fixtures/pcs-history');
+  if (opts.asOf == null && existsSync(HISTORY)) {
+    const by = new Map<string, Map<number, any>>();
+    const note = ' (backtest-data — påvirker ikke værktøjet)';
+    for (const file of readdirSync(HISTORY).sort()) {
+      if (!file.endsWith('.json')) continue;
+      const m = file.match(/^(.+)-(\d{4})-(?:stage-(\d+)|stages|startlist)\.json$/);
+      if (!m) { add('ADVARSEL', 'fixtures/pcs-history', 0, null, 'historik', `${file}: ukendt filnavn — bruges ikke${note}.`); continue; }
+      const race = m[1], year = Number(m[2]), n = m[3] != null ? Number(m[3]) : null;
+      if (isGameRace(race, year)) { add('ADVARSEL', race, year, n, 'historik', `${file}: løbet er et holdet-spil og hører til i fixtures/pcs — filen bruges ikke.`); continue; }
+      if (!historyRace(race, year)) add('ADVARSEL', race, year, n, 'historik', `${file}: løbet står ikke under "historyRaces" i config/races.json${note}.`);
+      const p = readParsed(join(HISTORY, file));
+      if (!p.ok) { add('ADVARSEL', race, year, n, 'historik', `${file}: ${p.why === 'tom' ? 'filen er tom' : 'ikke gyldig JSON'}${note}.`); continue; }
+      if (n == null) continue;
+      const errs = pcsStageSchemaErrors(p.json, race, year, n);
+      if (errs.length) { add('ADVARSEL', race, year, n, 'historik', `Etape ${n}: ${errs.join('; ')} — udelades af backtesten${note}.`); continue; }
+      const k = `${race}|${year}`; if (!by.has(k)) by.set(k, new Map()); by.get(k)!.set(n, p.json);
+    }
+    for (const [k, m] of by) {
+      const [race, ys] = k.split('|'); const year = Number(ys);
+      const ok: StageSummary[] = [];
+      for (const n of [...m.keys()].sort((a, b) => a - b)) {
+        const s = summarizeStage(n, m.get(n));
+        const bad = s.preview ? [] : checkStageResult(s, ok, prevRankedBefore(ok, n)).filter((i) => i.level === 'FEJL');
+        if (bad.length) { for (const i of bad) add('ADVARSEL', race, year, n, 'historik', `${i.msg} Etapen udelades af backtesten${note}.`); continue; }
+        ok.push(s);
+        const mis = stageMissing(m.get(n));
+        if (mis.length) add('INFO', race, year, n, 'historik-felter', `Etape ${n}: mangler ${mis.join(', ')}${note}.`);
+      }
+      const entry = historyRace(race, year);
+      if (entry) { const gone: number[] = []; for (let n = entry.firstStage; n <= entry.stages; n++) if (!m.has(n)) gone.push(n); if (gone.length) add('INFO', race, year, null, 'historik-felter', `Etape ${gone.join(', ')} er ikke hentet${entry.stagesUnverified ? ' (etapeantallet er ubekræftet)' : ''}${note}.`); }
     }
   }
 

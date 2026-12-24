@@ -1,12 +1,13 @@
-// scripts/buildBookmarklets.ts — bygger de tre bogmærker til public/bookmarklets.js.
+// scripts/buildBookmarklets.ts — bygger bogmærkerne til public/bookmarklets.js.
 //
 //   npm run build:bookmarklets            → skriver public/bookmarklets.js
 //   npm run build:bookmarklets -- --check → fejler hvis filen er forældet (testes i npm test)
 //
 // Kilder (scripts/snippets/): bookmarklet-common.js + bookmarklet-{holdet,
-// pcs-result,pcs-riders}.js. Markøren /*@CAPTURE fil.js@*/ erstattes af
+// pcs-result,pcs-riders,pcs-race}.js. Markøren /*@CAPTURE fil.js@*/ erstattes af
 // fangst-koden mellem `// >>> CAPTURE` og `// <<< CAPTURE` i konsol-snippet'en
-// (pcs-results.js / pcs-rider.js) — så bogmærke og snippet deler ÉN fangst.
+// (pcs-results.js / pcs-rider.js / pcs-stages.js / pcs-race.js) — så bogmærke
+// og snippet deler ÉN fangst.
 //
 // Resultatet indeholder INGEN hemmelighed: koden har pladsholderen __CFG__,
 // som public/indsend.html udskifter med {origin, gameId} i browseren (aldrig koden).
@@ -40,7 +41,7 @@ function bundle(main: string): string {
 }
 
 export function buildBookmarklets(): string {
-  const b = { holdet: bundle('bookmarklet-holdet.js'), pcsResult: bundle('bookmarklet-pcs-result.js'), pcsRiders: bundle('bookmarklet-pcs-riders.js') };
+  const b = { holdet: bundle('bookmarklet-holdet.js'), pcsResult: bundle('bookmarklet-pcs-result.js'), pcsRiders: bundle('bookmarklet-pcs-riders.js'), pcsRace: bundle('bookmarklet-pcs-race.js') };
   const version = createHash('sha256').update(JSON.stringify(b)).digest('hex').slice(0, 10);
   // spil-listen til indsend-siden kommer fra config/races.json (al løb/år-viden ét sted)
   const games = GAMES.map((g) => ({ gameId: g.gameId, label: raceLabel(g.race, g.year) }));

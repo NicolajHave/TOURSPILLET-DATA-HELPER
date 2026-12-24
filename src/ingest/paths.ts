@@ -1,9 +1,9 @@
 // src/ingest/paths.ts — stier bygges KUN her, KUN af validerede felter, og kun
-// under fixtures/holdet/, fixtures/pcs/ og fixtures/riders/.
+// under fixtures/holdet/, fixtures/pcs/, fixtures/pcs-history/ og fixtures/riders/.
 import { RACES } from './races.js';
 import { RIDER_SLUG_RE } from './validate.js';
 
-export const DIRS = { holdet: 'fixtures/holdet', pcs: 'fixtures/pcs', riders: 'fixtures/riders' } as const;
+export const DIRS = { holdet: 'fixtures/holdet', pcs: 'fixtures/pcs', history: 'fixtures/pcs-history', riders: 'fixtures/riders' } as const;
 
 export class PathError extends Error {}
 
@@ -39,4 +39,12 @@ export function stagePath(race: string, year: number, n: number): string {
 export function riderPath(slug: string): string {
   if (typeof slug !== 'string' || slug.length > 80 || !RIDER_SLUG_RE.test(slug)) throw new PathError('ugyldigt rytter-slug');
   return guard(DIRS.riders, `rider-${slug}.json`);
+}
+
+/** Helt løb (backtest-data): fixtures/pcs-history/{løb}-{år}-{stage-N|stages|startlist}.json */
+export function historyPath(race: string, year: number, what: number | 'stages' | 'startlist'): string {
+  raceOk(race);
+  if (!isYear(year)) throw new PathError('ugyldigt år');
+  if (typeof what === 'number' && !isStageNo(what)) throw new PathError('ugyldigt etapenummer');
+  return guard(DIRS.history, `${race}-${year}-${typeof what === 'number' ? `stage-${what}` : what}.json`);
 }

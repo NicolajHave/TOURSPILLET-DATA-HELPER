@@ -1,4 +1,8 @@
-// scripts/snippets/pcs-stages.js (v2 — robust)
+// scripts/snippets/pcs-stages.js (v2.1 — robust)
+// v2.1: samme adfærd som v2. Fangsten ligger i captureStages() mellem
+// markørerne >>> CAPTURE / <<< CAPTURE, så "Hent helt løb"-bogmærket
+// (scripts/snippets/bookmarklet-pcs-race.js) genbruger PRÆCIS samme kode på en
+// hentet etapeoversigt (document/location gives som parametre).
 // SOLUTION A — run in the console on a PCS race STAGES overview, e.g.
 //   https://www.procyclingstats.com/race/tour-de-france/2025/stages
 // Grabs distance + parcours type for ALL stages in one go.
@@ -10,6 +14,8 @@
 // rows look wrong.
 
 (() => {
+  // >>> CAPTURE (genbruges uændret af bogmærket — ret kun her)
+  const captureStages = (document, location) => {
   const path = location.pathname; // /race/{slug}/{year}/stages
   const m = path.match(/\/race\/([^/]+)\/(\d{4})/);
   const race = m ? { slug: m[1], year: +m[2] } : { slug: null, year: null };
@@ -43,10 +49,7 @@
     if (!byStage.has(no) || (hasKm && !/\d\s*km/i.test(byStage.get(no).innerText))) byStage.set(no, row);
   }
 
-  if (byStage.size === 0) {
-    console.warn('Ingen etape-links fundet. Højreklik på én etaperække > Inspect, og kopiér den ydre HTML til Claude.');
-    return;
-  }
+  if (byStage.size === 0) return null;
 
   const stages = [...byStage.entries()].sort((a, b) => a[0] - b[0]).map(([no, row]) => {
     const text = row.innerText.replace(/\n/g, ' ');
@@ -65,6 +68,15 @@
     };
   });
 
+  return { race, stages };
+  };
+  // <<< CAPTURE
+  const cap = captureStages(document, location);
+  if (!cap) {
+    console.warn('Ingen etape-links fundet. Højreklik på én etaperække > Inspect, og kopiér den ydre HTML til Claude.');
+    return;
+  }
+  const { race, stages } = cap;
   const out = { race, stages, sourceUrl: location.href, capturedAt: new Date().toISOString() };
   copy(JSON.stringify(out, null, 2));
   console.log(`PCS: ${stages.length} etaper kopieret (${race.slug} ${race.year}). Gem som fixtures/pcs/${race.slug}-${race.year}-stages.json`);
