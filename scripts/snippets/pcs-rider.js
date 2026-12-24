@@ -1,4 +1,8 @@
-// scripts/snippets/pcs-rider.js (v3.1)
+// scripts/snippets/pcs-rider.js (v3.2)
+// v3.2: samme adfærd som v3.1. Udtrækket ligger nu i captureRider(doc, …)
+// mellem markørerne >>> CAPTURE / <<< CAPTURE, så ryttertype-bogmærket
+// (scripts/snippets/bookmarklet-pcs-riders.js) kan køre PRÆCIS det samme
+// udtræk på hentede rytter-sider for hele startlisten.
 // v3.1: JSON lander nu OGSÅ i udklipsholderen (copy fanget før await — samme
 // fix som pcs-results v7.1); fødselsår-parseren gjort robust (Arensman gav
 // "f. ?" — nu tages første årstal inden for 40 tegn efter "Date of birth").
@@ -23,17 +27,21 @@
   // v3.1: DevTools' copy() findes kun synkront — fang referencen FØR await
   // (samme fix som pcs-results v7.1), så JSON'en også lander i udklipsholderen.
   const copyFn = typeof copy === 'function' ? copy : null;
+  // >>> CAPTURE (genbruges uændret af bogmærket — ret kun her)
+  // doc = siden (document eller en hentet side), pathname/href = dens adresse,
+  // fetchText(url) → sidens HTML eller null (bruges kun til forsiden for profilen).
+  const captureRider = async (doc, pathname, href, fetchText) => {
   const slugify = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  const pm = location.pathname.match(/rider\/([^/?#]+)/);
-  const riderName = (document.querySelector('h1')?.innerText || '').replace(/\s+/g, ' ').trim();
+  const pm = pathname.match(/rider\/([^/?#]+)/);
+  const riderName = (doc.querySelector('h1')?.innerText || '').replace(/\s+/g, ' ').trim();
   const riderSlug = pm ? pm[1] : slugify(riderName);
 
   // find the results table: a table.basic whose header has Date + Race (+ Result)
-  const tables = [...document.querySelectorAll('table')];
+  const tables = [...doc.querySelectorAll('table')];
   const headerText = (t) => (t.querySelector('tr')?.innerText || '').toLowerCase();
   const table = tables.find((t) => /date/.test(headerText(t)) && /race/.test(headerText(t)) && t.querySelector('a[href*="race/"]'))
     || tables.find((t) => t.querySelector('a[href*="race/"]'));
-  if (!table) { console.warn('Ingen resultattabel fundet — kopiér Inspect af tabellen til Claude.'); return; }
+  if (!table) { console.warn('Ingen resultattabel fundet — kopiér Inspect af tabellen til Claude.'); return null; }
 
   // map columns by header label
   const heads = [...(table.querySelector('thead tr') || table.querySelector('tr')).children].map((c) => c.innerText.trim().toLowerCase());
@@ -97,18 +105,25 @@
       weightKg: w ? +w[1] : null, heightM: h ? +h[1] : null, birthYear: b ? +b[0] : null,
     };
   };
-  let profile = parseProfile(document.body.innerText);
+  let profile = parseProfile(doc.body.innerText);
   if (!profile.specialties && riderSlug) {
     try {
-      const resp = await fetch(`/rider/${riderSlug}`);
-      if (resp.ok) {
-        const doc = new DOMParser().parseFromString(await resp.text(), 'text/html');
-        profile = parseProfile(doc.body ? doc.body.textContent : '');
+      const html = await fetchText(`/rider/${riderSlug}`);
+      if (html != null) {
+        const pdoc = new DOMParser().parseFromString(html, 'text/html');
+        profile = parseProfile(pdoc.body ? pdoc.body.textContent : '');
       }
     } catch (e) { /* profil forbliver tom — konsollen viser det */ }
   }
 
-  const out = { rider: { slug: riderSlug, name: riderName, ...profile }, results, sourceUrl: location.href, capturedAt: new Date().toISOString() };
+  const out = { rider: { slug: riderSlug, name: riderName, ...profile }, results, sourceUrl: href, capturedAt: new Date().toISOString() };
+  return out;
+  };
+  // <<< CAPTURE
+  const out = await captureRider(document, location.pathname, location.href, async (u) => { const resp = await fetch(u); return resp.ok ? resp.text() : null; });
+  if (!out) return;
+  const { rider: { slug: riderSlug, name: riderName }, results } = out;
+  const profile = out.rider;
   const json = JSON.stringify(out, null, 2);
   // Batch-effektivt: fil-download med korrekt navn (rider-{slug}.json — navnet
   // SKAL passe i fixtures/riders/) ... OG i udklipsholderen (v3.1) til hurtig

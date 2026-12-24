@@ -1,0 +1,15 @@
+{
+  "_note": "Al løb/år-viden ét sted. games: holdet-spil (gameId → løb + år; firstStage 0 = løbet starter med prolog, 1 = etape 1 er første etape, og etape 0 betyder da priserne før løbet). races: kendte løb (filnavns-slug → navn, antal etaper, evt. PCS' andre slugs for samme løb). Indsendelse accepterer kun løb, der står her.",
+  "defaultGameId": 618,
+  "games": [
+    { "gameId": 618, "race": "tour-de-france", "year": 2026, "firstStage": 1 },
+    { "gameId": 622, "race": "dauphine", "year": 2026, "firstStage": 1 }
+  ],
+  "races": {
+    "tour-de-france": { "name": "Tour de France", "stages": 21 },
+    "dauphine": { "name": "Dauphiné", "stages": 8, "pcsSlugs": ["tour-auvergne-rhone-alpes"] },
+    "tour-de-suisse": { "name": "Tour de Suisse", "stages": 8 },
+    "vuelta-a-espana": { "name": "Vuelta a España", "stages": 21 },
+    "giro-d-italia": { "name": "Giro d'Italia", "stages": 21 }
+  }
+}

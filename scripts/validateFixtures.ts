@@ -32,7 +32,11 @@ import { fileURLToPath } from 'node:url';
 import { loadRiderMap, riderFileNames, type RiderMapIndex } from './lib/riderMap';
 import { buildFormHistory } from './lib/formHistory';
 import { selectActualGc } from './lib/gcGate';
-import { nameKey } from '../src/engine/names';
+import { raceLabel } from '../src/ingest/races';
+import {
+  parseJsonText, pcsStageSchemaErrors, summarizeStage, checkStageResult, snapshotSchemaErrors,
+  snapshotPriceIssues, summarizeSnapshot, compareSnapshots, riderFileError, type StageSummary, type SnapSummary, type Parsed,
+} from '../src/ingest/validate';
 
 export type Level = 'FEJL' | 'ADVARSEL' | 'KENDT' | 'INFO';
 export interface Issue { level: Level; race: string; year: number; stage: number | null; check: string; msg: string; why?: string }
@@ -69,13 +73,11 @@ export const KNOWN_GAPS: KnownGap[] = [
   { race: 'vuelta-a-espana', year: 2025, stage: 11, check: 'ingen-placeringer', why: 'neutraliseret etape' },
 ];
 
-const RACE_NAME: Record<string, string> = {
-  'tour-de-france': 'Tour de France', dauphine: 'Dauphiné', 'tour-de-suisse': 'Tour de Suisse',
-  'vuelta-a-espana': 'Vuelta a España', 'giro-d-italia': "Giro d'Italia",
-};
-const raceLabel = (race: string, year: number) => (year ? `${RACE_NAME[race] ?? race} ${year}` : race);
-// PCS bruger på nogle sider et andet kanonisk løbs-slug end vores filnavn.
-const RACE_SLUG_ALIAS: Record<string, string> = { 'tour-auvergne-rhone-alpes': 'dauphine' };
+// Løbsnavne og PCS-slug-aliaser ligger i config/races.json (src/ingest/races.ts);
+// pr.-fil-reglerne i src/ingest/validate.ts (de samme bruges af indsendelsen).
+
+/** Tjek der betyder "en kørt etape mangler" — FEJL i den natlige kontrol (--nightly). */
+const STRICT_CHECKS = new Set(['resultat-ikke-uploadet', 'resultat-mangler', 'snapshot-mangler', 'resultat-venter', 'snapshot-venter']);
 
 export interface ValidateOptions {
   root: string;
@@ -86,15 +88,16 @@ export interface ValidateOptions {
   asOf?: number | null;
   /** "i dag" til dato-tjekket (kørt men ikke uploadet); null = slå fra. */
   now?: Date | null;
+  /** Natlig kontrol: en kørt etape, der mangler (og ikke står i KNOWN_GAPS), er FEJL i stedet for ADVARSEL. */
+  strictDates?: boolean;
+  /** Timer efter etapedatoen (midnat UTC), før en ikke-uploadet etape regnes som manglende. Standard 36. */
+  dateGraceHours?: number;
 }
 export interface ValidateReport { issues: Issue[]; errors: number; warnings: number; known: number }
 
-type Parsed = { ok: true; json: any } | { ok: false; why: 'tom' | 'json'; detail?: string };
 function readParsed(p: string): Parsed {
-  const size = statSync(p).size;
-  const raw = readFileSync(p, 'utf8');
-  if (size === 0 || !raw.trim()) return { ok: false, why: 'tom' };
-  try { return { ok: true, json: JSON.parse(raw) }; } catch (e: any) { return { ok: false, why: 'json', detail: String(e?.message ?? e).slice(0, 80) }; }
+  if (statSync(p).size === 0) return { ok: false, why: 'tom' };
+  return parseJsonText(readFileSync(p, 'utf8'));
 }
 
 export function validateFixtures(opts: ValidateOptions): ValidateReport {
@@ -107,7 +110,7 @@ export function validateFixtures(opts: ValidateOptions): ValidateReport {
   const add = (level: Level, race: string, year: number, stage: number | null, check: string, msg: string) => issues.push({ level, race, year, stage, check, msg });
 
   // ---------------- (a)+(b) PCS-etapefiler ----------------
-  interface StageInfo { n: number; file: string; rows: number; ranked: number; allNull: boolean; preview: boolean; top10: string[]; gcTop10: string[] | null; json: any }
+  interface StageInfo extends StageSummary { file: string; json: any }
   const stagesBy = new Map<string, Map<number, StageInfo>>(); // "race|year" → N → info
   const stageMeta = new Map<string, any>(); // "race|year" → stages-fil
   const badFiles = new Set<string>(); // "race|year|N" (pcs) / "race|year|aN" (holdet) — allerede FEJL; ingen følgefejl i (c)
@@ -133,20 +136,9 @@ export function validateFixtures(opts: ValidateOptions): ValidateReport {
     if (!mE) { add('INFO', 'fixtures/pcs', 0, null, 'ukendt-fil', `${file}: ukendt filnavn — ignoreres af build og validering.`); continue; }
     const n = stageNo!;
     // (b) skema
-    const errs: string[] = [];
-    if (!Array.isArray(j.results)) errs.push('mangler "results"-listen');
-    if (j.stage?.stageNo != null && Number(j.stage.stageNo) !== n) errs.push(`filen indeholder etape ${j.stage.stageNo}, men hedder etape ${n}`);
-    if (j.race?.slug && (RACE_SLUG_ALIAS[j.race.slug] ?? j.race.slug) !== race) errs.push(`filen er fra løbet "${j.race.slug}", ikke "${race}"`);
-    if (j.race?.year && Number(j.race.year) !== year) errs.push(`filen er fra ${j.race.year}, ikke ${year}`);
-    if (Array.isArray(j.results)) {
-      const bad = j.results.filter((r: any) => !r || typeof r.riderSlug !== 'string' || !r.riderSlug || !(r.rank === null || Number.isInteger(r.rank)));
-      if (bad.length) errs.push(`${bad.length} resultat-rækker mangler riderSlug eller har ugyldig placering`);
-    }
-    if (j.gc != null && !(Array.isArray(j.gc) && j.gc.every((g: any) => g && Number.isInteger(g.rank) && typeof g.name === 'string'))) errs.push('"gc"-feltet har forkert form (forventet [{rank, name}])');
+    const errs = pcsStageSchemaErrors(j, race, year, n);
     if (errs.length) { add('FEJL', race, year, n, 'skema', `${who}: ${errs.join('; ')}. Upload den rigtige fil igen.`); badFiles.add(`${race}|${year}|${n}`); continue; }
-    const rows = j.results.length, ranked = j.results.filter((r: any) => r.rank != null).length;
-    const top10 = j.results.filter((r: any) => r.rank != null).sort((a: any, b: any) => a.rank - b.rank).slice(0, 10).map((r: any) => r.riderSlug);
-    const info: StageInfo = { n, file, rows, ranked, allNull: rows > 0 && ranked === 0, preview: rows === 0, top10, gcTop10: Array.isArray(j.gc) && j.gc.length ? j.gc.slice(0, 10).map((g: any) => nameKey(g.name)) : null, json: j };
+    const info: StageInfo = { ...summarizeStage(n, j), file, json: j };
     const k = `${race}|${year}`;
     if (!stagesBy.has(k)) stagesBy.set(k, new Map());
     stagesBy.get(k)!.set(n, info);
@@ -159,39 +151,15 @@ export function validateFixtures(opts: ValidateOptions): ValidateReport {
     let prevRanked: { n: number; ranked: number } | null = null;
     for (const n of ns) {
       const s = m.get(n)!;
-      const who = `Etape ${n}`;
       if (s.preview) continue;
-      if (s.allNull) { add('ADVARSEL', race, year, n, 'ingen-placeringer', `${who}: resultatfilen har ${s.rows} ryttere men ingen placeringer (holdtidskørsel eller neutraliseret etape?) — etapen bruges ikke til form.`); continue; }
-      const winners = s.json.results.filter((r: any) => r.rank === 1).length;
-      if (winners !== 1) add('FEJL', race, year, n, 'vinder', `${who}: resultatet har ${winners === 0 ? 'ingen vinder (ingen plads 1)' : `${winners} ryttere på plads 1`}. Scrape etaperesultatet igen og upload det.`);
-      if (s.rows < 50) add('FEJL', race, year, n, 'antal-ryttere', `${who}: kun ${s.rows} ryttere i resultatet — det ligner ikke et helt etaperesultat. Scrape igen og upload.`);
-      if (s.ranked < 0.6 * s.rows) add('FEJL', race, year, n, 'antal-ryttere', `${who}: kun ${s.ranked} af ${s.rows} ryttere har en placering. Scrape igen og upload.`);
-      if (prevRanked && prevRanked.n === n - 1) {
-        if (s.rows > prevRanked.ranked + 1) add('FEJL', race, year, n, 'antal-ryttere', `${who}: ${s.rows} ryttere i resultatet, men kun ${prevRanked.ranked} kom i mål på etape ${prevRanked.n} — ryttere kan ikke komme til. Er det den rigtige etape/det rigtige løb? Upload den rigtige fil.`);
-        else if (s.rows < prevRanked.ranked - 10) add('ADVARSEL', race, year, n, 'antal-ryttere', `${who}: ${s.rows} ryttere i resultatet mod ${prevRanked.ranked} i mål på etape ${prevRanked.n} — usædvanligt mange udgåede. Tjek at hele resultatlisten kom med.`);
-      }
-      // kopi af en anden etapes resultat (samme fil uploadet to gange)
-      for (const n2 of ns) {
-        if (n2 >= n) break;
-        const o = m.get(n2)!; if (o.preview || o.allNull) continue;
-        const same = s.top10.filter((x, i) => x === o.top10[i]).length;
-        if (s.top10.length >= 10 && same >= 8) add('FEJL', race, year, n, 'kopi-af-etape', `${who}: top-10 er den samme som på etape ${n2} (${same}/10 ens pladser) — sandsynligvis samme fil uploadet to gange. Scrape etape ${n} igen og upload.`);
-      }
-      // etaperesultatet er den samlede stilling (omvendt fejl): sammenlign med
-      // GC-stillingen fra den forrige etapefil med gc.
-      const keyTop = s.json.results.filter((r: any) => r.rank != null).sort((a: any, b: any) => a.rank - b.rank).slice(0, 10).map((r: any) => nameKey(r.riderName || r.riderSlug.replace(/-/g, ' ')));
-      for (let n2 = n - 1; n2 >= 1; n2--) {
-        const o = m.get(n2); if (!o || !o.gcTop10) continue;
-        const same = keyTop.filter((x: string, i: number) => x === o.gcTop10![i]).length;
-        if (same >= 7) add('FEJL', race, year, n, 'resultat-er-gc', `${who}: etaperesultatets top-10 er næsten identisk med den samlede stilling efter etape ${n2} (${same}/10 ens pladser) — sandsynligvis er den SAMLEDE STILLING scrapet i stedet for etaperesultatet. Scrape fanen "Stage result" igen og upload.`);
-        break;
-      }
+      for (const i of checkStageResult(s, ns.filter((x) => x < n).map((x) => m.get(x)!), prevRanked)) add(i.level, race, year, n, i.check, i.msg);
+      if (s.allNull) continue;
       prevRanked = { n, ranked: s.ranked };
     }
   }
 
   // ---------------- (a)+(b)+(e) holdet-snapshots ----------------
-  interface SnapInfo { n: number; file: string; count: number; prices: Map<number, number>; json: any }
+  interface SnapInfo extends SnapSummary { file: string; json: any }
   const snapsBy = new Map<string, Map<number, SnapInfo>>();
   for (const file of readdirSync(HOLDET).sort()) {
     if (!file.endsWith('.json')) continue;
@@ -204,36 +172,20 @@ export function validateFixtures(opts: ValidateOptions): ValidateReport {
     if (!p.ok) { if (mA) badFiles.add(`${race}|${year}|a${n}`); add('FEJL', race, year, n, 'fil-ulæselig', p.why === 'tom' ? `${who} er tom (0 byte). Upload den igen.` : `${who} er ikke gyldig JSON (${p.detail}). Upload den igen — kopiér hele snippet-outputtet.`); continue; }
     if (!mA && !(mO && mO[3] === 'startlist')) continue;
     const j = p.json;
-    const errs: string[] = [];
-    if (!Array.isArray(j.items) || !j.items.length) errs.push('mangler "items" (ingen ryttere)');
-    const persons = j._embedded?.persons;
-    if (!persons || typeof persons !== 'object') errs.push('mangler "_embedded.persons" (rytternavne)');
-    if (j.pageInfo?.hasNextPage) errs.push('kun første side af rytterlisten kom med (pageInfo.hasNextPage = true)');
-    if (Array.isArray(j.items) && persons) {
-      const bad = j.items.filter((it: any) => !it || !Number.isInteger(it.personId) || typeof it.price !== 'number');
-      if (bad.length) errs.push(`${bad.length} ryttere mangler personId eller pris`);
-      const noName = j.items.filter((it: any) => it && !persons[it.personId]);
-      if (noName.length) errs.push(`${noName.length} ryttere har intet navn i _embedded.persons`);
-    }
+    const errs = snapshotSchemaErrors(j);
     if (errs.length) { if (mA) badFiles.add(`${race}|${year}|a${n}`); add('FEJL', race, year, n, 'skema', `${who}: ${errs.join('; ')}. Hent snapshottet igen og upload det.`); continue; }
     if (!mA) continue;
-    const zero = j.items.filter((it: any) => !(it.price > 0));
-    if (zero.length) add('FEJL', race, year, n, 'pris', `${who}: ${zero.length} ryttere har pris 0 eller mangler pris. Hent snapshottet igen, når holdet har opdateret.`);
+    for (const i of snapshotPriceIssues(j, who)) add(i.level, race, year, n, i.check, i.msg);
     const k = `${race}|${year}`;
     if (!snapsBy.has(k)) snapsBy.set(k, new Map());
-    snapsBy.get(k)!.set(n!, { n: n!, file, count: j.items.length, prices: new Map(j.items.map((it: any) => [it.personId, it.price])), json: j });
+    snapsBy.get(k)!.set(n!, { ...summarizeSnapshot(n!, j), file, json: j });
   }
   for (const [k, m] of snapsBy) {
     const [race, ys] = k.split('|'); const year = Number(ys);
     const ns = [...m.keys()].sort((a, b) => a - b);
     for (let i = 1; i < ns.length; i++) {
       const s = m.get(ns[i])!, o = m.get(ns[i - 1])!;
-      const who = `Etape ${s.n}: snapshot-filen`;
-      if (s.count !== o.count) add(s.count < 0.95 * o.count ? 'FEJL' : 'ADVARSEL', race, year, s.n, 'antal-ryttere', `${who} har ${s.count} ryttere, men snapshottet efter etape ${o.n} havde ${o.count}. ${s.count < 0.95 * o.count ? 'Listen er ufuldstændig — hent snapshottet igen og upload det.' : 'Tjek at det er det rigtige spil.'}`);
-      let shared = 0, same = 0;
-      for (const [pid, pr] of s.prices) { const op = o.prices.get(pid); if (op == null) continue; shared++; if (op === pr) same++; }
-      if (shared < 0.9 * Math.min(s.count, o.count)) add('FEJL', race, year, s.n, 'forkert-spil', `${who}: kun ${shared} af rytterne findes også i snapshottet efter etape ${o.n} — det ligner et andet spil/løb. Upload snapshottet fra det rigtige spil.`);
-      else if (shared > 0 && same === shared) add('FEJL', race, year, s.n, 'priser-uaendrede', `${who}: alle priser er identiske med snapshottet efter etape ${o.n} — holdet havde ikke opdateret endnu (eller samme fil er uploadet to gange). Hent snapshottet igen senere og upload det.`);
+      for (const x of compareSnapshots(s, o)) add(x.level, race, year, s.n, x.check, x.msg);
     }
   }
 
@@ -266,7 +218,7 @@ export function validateFixtures(opts: ValidateOptions): ValidateReport {
       const [dd, mm] = String(sm.date ?? '').split(/[/.]/);
       if (!dd || !mm) continue;
       const d = new Date(Date.UTC(year, Number(mm) - 1, Number(dd)));
-      if (now.getTime() - d.getTime() > 36 * 3600 * 1000) add('ADVARSEL', race, year, sm.stageNo, 'resultat-ikke-uploadet', `Etape ${sm.stageNo} blev kørt ${dd}/${mm}, men hverken etaperesultat eller snapshot er uploadet.`);
+      if (now.getTime() - d.getTime() > (opts.dateGraceHours ?? 36) * 3600 * 1000) add('ADVARSEL', race, year, sm.stageNo, 'resultat-ikke-uploadet', `Etape ${sm.stageNo} blev kørt ${dd}/${mm}, men hverken etaperesultat eller snapshot er uploadet.`);
     }
   }
 
@@ -276,7 +228,7 @@ export function validateFixtures(opts: ValidateOptions): ValidateReport {
   for (const f of riderFiles) {
     const p = readParsed(join(RIDERS, f));
     if (!p.ok) add('FEJL', 'riders', 0, null, 'fil-ulæselig', `Sæsonfilen ${f} er ${p.why === 'tom' ? 'tom (0 byte)' : 'ikke gyldig JSON'}. Upload den igen.`);
-    else if (!p.json.rider?.name || !Array.isArray(p.json.results)) add('FEJL', 'riders', 0, null, 'skema', `Sæsonfilen ${f} mangler rider.name eller results. Kør pcs-rider-snippet'en igen og upload.`);
+    else if (riderFileError(p.json)) add('FEJL', 'riders', 0, null, 'skema', `Sæsonfilen ${f} mangler rider.name eller results. Kør pcs-rider-snippet'en igen og upload.`);
   }
   const ridersOk = !issues.some((i) => i.race === 'riders' && i.level === 'FEJL');
   const MAP_RACE = 'tour-de-france', MAP_YEAR = 2026;
@@ -317,6 +269,9 @@ export function validateFixtures(opts: ValidateOptions): ValidateReport {
     }
   }
 
+  // ---------------- natlig kontrol: manglende kørte etaper er FEJL ----------------
+  if (opts.strictDates) for (const i of issues) if (i.level === 'ADVARSEL' && STRICT_CHECKS.has(i.check)) i.level = 'FEJL';
+
   // ---------------- undtagelser ----------------
   const used = new Set<KnownGap>();
   for (const i of issues) {
@@ -352,7 +307,10 @@ const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.arg
 if (isMain) {
   const args = process.argv.slice(2);
   const root = fileURLToPath(new URL('../', import.meta.url));
-  const rep = validateFixtures({ root });
+  // --nightly: den natlige kontrol (.github/workflows/nightly.yml). En kørt etape
+  // (efter etapeoversigtens dato), hvis resultat eller snapshot mangler, er FEJL.
+  const nightly = args.includes('--nightly');
+  const rep = validateFixtures({ root, ...(nightly ? { strictDates: true, dateGraceHours: 28 } : {}) });
   if (args.includes('--json')) console.log(JSON.stringify(rep, null, 2));
   else { console.log(`Validering af fixtures/ (${existsSync(join(root, 'fixtures')) ? 'pcs, holdet, riders, rider-map' : '?'})`); console.log(formatReport(rep, args.includes('--verbose'))); }
   process.exit(rep.errors ? 1 : 0);
