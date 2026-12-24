@@ -11,6 +11,7 @@
 // Transport-agnostic: it reads already-saved JSON fixtures, it does not fetch.
 
 import { readFileSync } from 'node:fs';
+import { foldName } from '../engine/names';
 
 // ---------------------------------------------------------------------------
 // Name matching (holdet personId/firstName/lastName  <->  PCS slug/name)
@@ -23,10 +24,7 @@ export function nameKey(s: string): string {
 }
 
 function tokens(s: string): string[] {
-  return s
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '') // strip diacritics
-    .toLowerCase()
+  return foldName(s) // diakritik + ø/æ/ß/ł (samme fold som motoren)
     .replace(/[^a-z\s-]/g, ' ')
     .split(/[\s-]+/)
     .filter(Boolean)

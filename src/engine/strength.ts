@@ -1,6 +1,7 @@
 // src/engine/strength.ts — profil-styrke (flyttet 1:1 fra fladen).
 import type { EngineContext, Row, TttStrength } from './types';
 import { gammaFor } from './context';
+import { gcActualMap } from './gc';
 
 // --- BREAK-score: GC-demotion + blandet specialist-vægt ----------------------
 // REALISERET E4-facit (efter-3 → efter-4, holdet-priser — IKKE PCS-tabellen,
@@ -16,9 +17,29 @@ import { gammaFor } from './context';
 // Boardet svarer altså på "hvem KAN betale hvis han kommer med", ikke "hvem
 // kommer med" → break er og bliver LAV-TILLID (⚠): spar transfers, og
 // kaptajn-valget er GC-flooren (stabil GC-dobling) vs. billet i lotteriet.
-export const BREAK_GC_LEADERS = 12;
+//
+// BØLGE 2 (revision): den gamle regel satte modellens 12 bedste klatrere til
+// vægt 0 — listen ramte ryttere, der faktisk scorede fra udbrud (Schmid,
+// Pidcock, Johannessen). Nu: (a) med FAKTISK samlet stilling (snap.actualGc)
+// holdes kun de ryttere tilbage, der reelt ligger til i klassementet = GC-
+// top-10 (de pladser der betaler GC-penge, RULES.md §Sammenlagt — dem har
+// feltet/holdene grund til at kontrollere); (b) uden stilling falder vi
+// tilbage på modellens top-12 klatrere. I begge tilfælde DÆMPES styrken med
+// BREAK_GC_DAMP i stedet for at nulstilles.
+// Faktoren er valgt ud fra princip, IKKE tunet på backtesten (kun 3
+// udbrudsetaper i 2026-data): ½ = det uinformerede midtpunkt mellem "fri som
+// alle andre" (1) og "holdes helt tilbage" (0). GC-rytterne KAN vinde en
+// udbrudsdag (fx fra favoritgruppen), men sjældnere end deres styrke tilsiger.
+// break-γ = 1 → faktoren virker 1:1 på PL-vægten.
+export const BREAK_GC_LEADERS = 12;   // kun fallback (ingen faktisk stilling)
+export const BREAK_GC_DAMP = 0.5;
 export function breakGcLeaders(ctx: EngineContext): Set<Row> {
   if (ctx.gcLeadCache) return ctx.gcLeadCache;
+  const actual = gcActualMap(ctx); // rækker i faktisk GC-top-10 (= de GC-betalende pladser, navne-matchet)
+  if (actual && actual.size) {
+    ctx.gcLeadCache = new Set([...actual.keys()]);
+    return ctx.gcLeadCache;
+  }
   const beta = ctx.snap.evBeta;
   const mtn = (r: Row) => r.form + beta * ((r.fitObj && r.fitObj.mountain) || 0);
   ctx.gcLeadCache = new Set([...ctx.field].sort((a, b) => mtn(b) - mtn(a)).slice(0, BREAK_GC_LEADERS));
@@ -41,15 +62,40 @@ export function mtnStrength(ctx: EngineContext, r: Row): number {
     : mtn / (mtn + (f.sprint || 0) + 1e-9);
   return r.form * purity + beta * mtn;
 }
-// Én kilde til profil-styrke (bruges af kandidat-board, teamWinProb OG
-// rådgiver/udsyn via mcEvByProfile — så alle flader er konsistente).
+// Én kilde til profil-styrke (bruges af kandidat-board, holdbonus OG
+// rådgiver/udsyn/turnering via stageSim — så alle flader er konsistente).
 export function strengthOn(ctx: EngineContext, r: Row, profile: string): number {
   if (!r.hasForm) return 0;
   if (profile === 'break') return breakStrength(ctx, r);
   if (profile === 'mountain') return mtnStrength(ctx, r);
   return r.form + ctx.snap.evBeta * ((r.fitObj && r.fitObj[profile]) || 0);
 }
-// GC-leder → −1 (Math.max(0,·) i MC/softmax nulstiller ham → altid bunke).
+// FINALE-TYPE (fundamental-input, kun sprint): teknisk bykerne → tog/
+// positionering vægtes op (sum af 2 stærkeste holdkammeraters sprint-styrke
+// × 0,2 — E5-backtest viste at en GENEREL togvægt skader, så den aktiveres
+// KUN når ruteanalysen siger teknisk finale); opad-drag → 30 % punch-evne
+// blandes ind. Boulevard = ren tophastighed (uændret).
+/** Styrke pr. rytter i feltet på (profil, finale) — ÉN kilde for tabel,
+ *  rådgiver og turneringstjek (finale bruges kun på sprint). */
+export function stageStrengths(ctx: EngineContext, profile: string, finale = 'boulevard'): Map<Row, number> {
+  const rows = ctx.field, beta = ctx.snap.evBeta;
+  const m = new Map<Row, number>(rows.map((r) => [r, strengthOn(ctx, r, profile)]));
+  if (profile === 'sprint' && finale === 'teknisk') {
+    const byTeam = new Map<string, number[]>();
+    rows.forEach((r) => { if (!byTeam.has(r.team)) byTeam.set(r.team, []); byTeam.get(r.team)!.push(m.get(r)!); });
+    byTeam.forEach((v) => v.sort((a, b) => b - a));
+    const base = new Map(m);
+    rows.forEach((r) => {
+      const others = [...byTeam.get(r.team)!];
+      others.splice(others.indexOf(base.get(r)!), 1); // fjern rytterens egen (pre-modifier) styrke
+      m.set(r, base.get(r)! + 0.2 * ((others[0] || 0) + (others[1] || 0)));
+    });
+  } else if (profile === 'sprint' && finale === 'opad') {
+    rows.forEach((r) => { if (r.fitObj) m.set(r, r.form + beta * (0.7 * (r.fitObj.sprint || 0) + 0.3 * (r.fitObj.punch || 0))); });
+  }
+  return m;
+}
+// GC-leder → styrke × BREAK_GC_DAMP (se breakGcLeaders).
 // FORM×RENHED (E9-bugfix): rå form lod Merlier toppe break-boardet efter to
 // SPRINT-sejre (form 6,0 — og hans klatre-blend er forurenet af fallback-
 // klassificerede kuperede etaper, så et fit-gate kan ikke skille ham fra ægte
@@ -59,7 +105,6 @@ export function strengthOn(ctx: EngineContext, r: Row, profile: string): number 
 // udbrud på lav-vert-dage — kendt trade-off, break er stadig ⚠ lotteri).
 export function breakStrength(ctx: EngineContext, r: Row): number {
   if (!r.hasForm) return 0;
-  if (breakGcLeaders(ctx).has(r)) return -1;
   const beta = ctx.snap.evBeta, f: Record<string, number> = r.fitObj || {};
   const blend = 0.6 * (f.mountain || 0) + 0.4 * (f.break || 0);
   // PCS-specialties-prior når den findes (klatrer+hills vs sprint) — se mtnStrength.
@@ -68,7 +113,8 @@ export function breakStrength(ctx: EngineContext, r: Row): number {
   const purity = (sp && (specBlend || sp.spr))
     ? specBlend / (specBlend + (sp.spr || 0) + 1e-9)
     : blend / (blend + (f.sprint || 0) + 1e-9);
-  return r.form * purity + beta * blend;
+  const v = r.form * purity + beta * blend;
+  return breakGcLeaders(ctx).has(r) ? BREAK_GC_DAMP * v : v;
 }
 
 // --- TTT (holdtempo) scoring -------------------------------------------------
@@ -99,7 +145,8 @@ export const TTT_SURVIVORS = 4;
 export function tttTeamStrength(ctx: EngineContext): TttStrength {
   if (ctx.tttCache) return ctx.tttCache;
   const byTeam = new Map<string, Row[]>();
-  for (const r of ctx.field) { if (!byTeam.has(r.team)) byTeam.set(r.team, []); byTeam.get(r.team)!.push(r); }
+  // ⚑-udelukkede ryttere kører ikke → ingen tempo-bidrag, ingen GC-plads/payout.
+  for (const r of ctx.field) { if (r.ex) continue; if (!byTeam.has(r.team)) byTeam.set(r.team, []); byTeam.get(r.team)!.push(r); }
   const strength = new Map<string, number>(), sorted = new Map<string, Row[]>();
   for (const [t, arr] of byTeam) {
     const eng = arr.map((r) => tttEngine(ctx, r)).sort((a, b) => b - a).slice(0, TTT_ENGINES);
@@ -116,29 +163,4 @@ export function tttTeamStrength(ctx: EngineContext): TttStrength {
   for (const t of orderedTeams) sorted.get(t)!.slice(TTT_SURVIVORS).forEach((r) => riderRank.set(r, pos++));
   ctx.tttCache = { strength, rank, riderRank, sorted };
   return ctx.tttCache;
-}
-
-/** P(rytterens RIGTIGE hold vinder etapen) ≈ holdets andel af feltets samlede
- *  strength på profilen (grov Plackett-Luce-førstevalgs-proxy, ukalibreret).
- *  Fodrer den fremadrettede holdbonus: expectedTeamBonus = P(hold vinder)·60k
- *  til HVER rytter på holdet — stacking-kanalen fra HANDOVER §2.3. */
-export function teamWinProb(ctx: EngineContext, team: string, profile: string): number {
-  if (!ctx.twpCache) ctx.twpCache = new Map();
-  if (!ctx.twpCache.has(profile)) {
-    const g = gammaFor(ctx, profile); // ttt -> poolet γ (team-niveau), ellers per-profil
-    const m = new Map<string, number>();
-    if (profile === 'ttt') {
-      // P(hold vinder TTT) ≈ softmax over holdenes tempo-styrke (ikke individuel).
-      const T = tttTeamStrength(ctx); let tot = 0; const per = new Map<string, number>();
-      for (const [t, v] of T.strength) { const p = Math.pow(Math.max(0, v), g); per.set(t, p); tot += p; }
-      for (const [t, v] of per) m.set(t, tot > 0 ? v / tot : 0);
-    } else {
-      const s = (r: Row) => strengthOn(ctx, r, profile);
-      let tot = 0; const per = new Map<string, number>();
-      for (const r of ctx.field) { const v = Math.pow(Math.max(0, s(r)), g); tot += v; per.set(r.team, (per.get(r.team) || 0) + v); }
-      for (const [t, v] of per) m.set(t, tot > 0 ? v / tot : 0);
-    }
-    ctx.twpCache.set(profile, m);
-  }
-  return ctx.twpCache.get(profile)!.get(team) || 0;
 }

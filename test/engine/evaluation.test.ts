@@ -2,14 +2,20 @@
 // stageEvalCore, facitCore).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { nameKey, fuzzyKey, matchForm, prepareSnap, spearman, stageEvalCore, facitCore, type FormSnapshot } from '../../src/engine';
+import { nameKey, fuzzyKey, matchForm, prepareSnap, spearman, stageEvalCore, facitCore, facitWindow, type FormSnapshot } from '../../src/engine';
 
 // ---------------- nameKey / fuzzyKey ----------------
 test('nameKey: diakritik, store/små bogstaver, bindestreg og token-orden normaliseres', () => {
   assert.equal(nameKey('POGAČAR Tadej'), nameKey('Tadej Pogacar'));
   assert.equal(nameKey('del Toro Isaac'), nameKey('Isaac Del Toro'));
   assert.equal(nameKey('Derek Gee-West'), 'derek gee west');
-  assert.equal(nameKey('Søren Wærenskjold'), 'ren renskjold s w'); // TODO(navne): ø/æ/ß splitter tokens (ikke-NFD-tegn → mellemrum) — virker kun fordi begge kilder staver ens
+  // ø/æ/ß/ł translittereres som PCS' slugs (før: blev til mellemrum → "ren renskjold s w")
+  assert.equal(nameKey('Søren Wærenskjold'), 'soren waerenskjold');
+  assert.equal(nameKey('Søren Wærenskjold'), nameKey('soren-waerenskjold'.replace(/-/g, ' ')));
+  assert.equal(nameKey('TRÆEN Torstein'), nameKey('torstein traeen'));
+  assert.equal(nameKey('Michał Kwiatkowski'), nameKey('michal kwiatkowski'));
+  assert.equal(nameKey('Stefan Küng'), 'kung stefan');
+  assert.equal(nameKey('Søren Kragh Andersen'), 'andersen kragh soren');
 });
 
 test('fuzzyKey: "PIDCOCK Tom" ↔ "Thomas Pidcock" (kortform, delte tokens + initial)', () => {
@@ -28,15 +34,10 @@ test('fuzzyKey: eksakt, subset (Gee/Gee-West, mellemnavn) og entydighedskrav', (
   assert.equal(fuzzyKey(nameKey('Tom Pidcock'), ['jonas vingegaard']), null);
 });
 
-test('TODO(navne): "Großschartner" ↔ "Grossschartner" matcher IKKE i dag', () => {
-  // ß er ikke et NFD-kombinationstegn → erstattes af mellemrum → "gro schartner".
-  // NUVÆRENDE adfærd: ingen match i nogen retning. Konsekvens i data: hans
-  // sæson-fil ("Felix Großschartner") og live-Tour-resultaterne
-  // ("felix-grossschartner") bliver to separate form-ryttere.
-  assert.equal(nameKey('Felix Großschartner'), 'felix gro schartner');
+test('"Großschartner" ↔ "Grossschartner": ß → ss, samme nøgle (før: to form-ryttere)', () => {
+  assert.equal(nameKey('Felix Großschartner'), 'felix grossschartner');
   assert.equal(nameKey('GROSSSCHARTNER Felix'), 'felix grossschartner');
-  assert.equal(fuzzyKey(nameKey('GROSSSCHARTNER Felix'), [nameKey('Felix Großschartner')]), null);
-  assert.equal(fuzzyKey(nameKey('Felix Großschartner'), [nameKey('Felix Grossschartner')]), null);
+  assert.equal(fuzzyKey(nameKey('GROSSSCHARTNER Felix'), [nameKey('Felix Großschartner')]), nameKey('Felix Großschartner'));
 });
 
 test('matchForm: eksakt → subset → superset → efternavn+initial, kun entydige hits', () => {
@@ -54,6 +55,24 @@ test('matchForm: eksakt → subset → superset → efternavn+initial, kun entyd
   assert.equal(matchForm(snap, 'Derek Gee-West')?.name, 'Derek Gee');            // form-navn ⊂ holdet-navn
   assert.equal(matchForm(snap, 'Thomas Pidcock')?.name, 'Tom Pidcock');          // efternavn + initial
   assert.equal(matchForm(snap, 'Yates'), null);                                  // tvetydig
+});
+
+test('matchForm: koblingstabellens personId vinder over navnet', () => {
+  (globalThis as any).__ENGINE_QUIET_FUZZY = true;
+  const snap = prepareSnap({
+    riders: [
+      { key: nameKey('Thomas Pidcock'), name: 'Tom Pidcock', form: 1, fit: {}, n: 1, personId: 4574 },
+      { key: nameKey('Tim van Dijke'), name: 'Tim van Dijke', form: 2, fit: {}, n: 1, personId: 4960 },
+    ],
+  } as unknown as FormSnapshot);
+  assert.equal(matchForm(snap, 'helt andet navn', 4574)?.name, 'Tom Pidcock');
+  assert.equal(matchForm(snap, 'Thomas Pidcock')?.name, 'Tom Pidcock');           // eksakt (kanonisk nøgle = holdet-navn)
+  assert.equal(snap._fuzzy, undefined);                                           // ingen fuzzy-advarsel
+  // fuzzy-fallback virker stadig, men er en ADVARSEL (efternavn+initial kan
+  // ramme forkert — fx tvillingerne Tim/Mick van Dijke; derfor tabellen først)
+  assert.equal(matchForm(snap, 'Tom van Dijke')?.name, 'Tim van Dijke');
+  assert.equal(snap._fuzzy?.size, 1);
+  assert.match([...snap._fuzzy!][0], /efternavn\+initial/);
 });
 
 // ---------------- spearman ----------------
@@ -113,7 +132,9 @@ test('facitCore: realiseret Δ, kaptajn×2, ejer-vægtet felt og beatField', () 
   const after = new Map([[nameKey('A One'), 10_200_000], [nameKey('B Two'), 4_900_000], [nameKey('C Three'), 4_300_000], [nameKey('D Four'), 3_000_000]]);
   const r = facitCore(L, after, before, true);
   // Δ: A +200k, B −100k, C +300k, D 0
-  assert.deepEqual(r.teamRows, [{ nm: 'C Three', d: 300000, isCap: true }, { nm: 'A One', d: 200000, isCap: false }]);
+  assert.deepEqual(r.teamRows, [{ nm: 'C Three', d: 300000, known: true, isCap: true }, { nm: 'A One', d: 200000, known: true, isCap: false }]);
+  assert.deepEqual(r.unknown, []);
+  assert.equal(r.multiStage, false);
   assert.equal(L.realized.teamTotal, 200000 + 2 * 300000);
   assert.equal(r.teamPer, 250000);
   const fw = (0.5 * 200000 + 0.3 * -100000 + 0.2 * 300000 + 0) / (0.5 + 0.3 + 0.2 + 0);
@@ -132,7 +153,37 @@ test('facitCore: store=false gemmer intet; før-pris falder tilbage til loggens 
   const r = facitCore(L, after, null, false, field);
   assert.equal(L.realized, undefined);
   assert.deepEqual(r.teamRows.map((x) => x.d), [100000, 50000]);
-  // uden felt-fallback er B's Δ ukendt → 0 i holdet
-  const r2 = facitCore(L, after, null, false);
-  assert.deepEqual(r2.teamRows.map((x) => x.d), [100000, 0]);
+  // uden felt-fallback er B's Δ UKENDT (null) — ikke "ingen ændring" (0)
+  const r2 = facitCore(L, after, null, true);
+  assert.deepEqual(r2.teamRows.map((x) => x.d), [100000, null]);
+  assert.deepEqual(r2.teamRows.map((x) => x.known), [true, false]);
+  assert.deepEqual(r2.unknown, ['B Two']);
+  assert.deepEqual(L.realized.unknown, ['B Two']);
+  assert.equal(L.realized.teamTotal, 200000);        // A ×2 (kaptajn); B tæller ikke med
+  assert.equal(L.realized.teamPerRider, 100000);     // gns. over KENDTE ryttere
+  assert.match(r2.summary, /UKENDT Δ \(ingen pris\): B Two/);
+});
+
+test('facitCore: Δ = 0 er "ingen ændring" (kendt), ikke ukendt', () => {
+  const L: any = { candidates: [{ name: 'A One', own: 1, price: 1_000_000 }], myTeam: 'A One', myCaptain: 'A One' };
+  const r = facitCore(L, new Map([[nameKey('A One'), 1_000_000]]), { [nameKey('A One')]: 1_000_000 }, true);
+  assert.deepEqual(r.teamRows, [{ nm: 'A One', d: 0, known: true, isCap: true }]);
+  assert.equal(L.realized.unknown, undefined);
+});
+
+test('facitWindow + facitCore: hul i snapshots (after-7 mangler) markeres som to-etapers facit', () => {
+  const PH = { '6': { a: 100 }, '8': { a: 130 }, '9': { a: 140 } };
+  // uden buildWebs facitWindows: samme opslag direkte
+  const w8 = facitWindow({ priceHistory: PH }, 8)!;
+  assert.deepEqual({ from: w8.from, to: w8.to, stages: w8.stages, multiStage: w8.multiStage }, { from: 6, to: 8, stages: [7, 8], multiStage: true });
+  assert.equal(w8.before, PH['6']);
+  const w9 = facitWindow({ priceHistory: PH, facitWindows: { '9': { from: 8, to: 9, stages: [9], multiStage: false } } }, 9)!;
+  assert.equal(w9.multiStage, false);
+  assert.equal(facitWindow({ priceHistory: PH }, 6), null);
+  const L: any = { candidates: [{ name: 'A One', own: 1, price: 1 }], myTeam: 'A One', myCaptain: 'A One' };
+  const r = facitCore(L, new Map([[nameKey('A One'), 1_300_000]]), { [nameKey('A One')]: 1_000_000 }, true, null, w8);
+  assert.equal(r.multiStage, true);
+  assert.match(r.summary, /^⚠ DÆKKER 2 ETAPER \(E7\+E8\): snapshot efter E7 mangler · REALISERET/);
+  assert.deepEqual(L.realized.window, { from: 6, to: 8, stages: [7, 8] });
+  assert.equal(L.realized.multiStage, true);
 });
