@@ -241,11 +241,10 @@ Sådan undgås tab:
   `PUT /api/log` med `{"restoreVersion": N}` gør version N til den nyeste (begge med
   koden som `Authorization: Bearer …`).
 
-**Det skal du selv gøre** (intet af det er gjort eller kørt for dig):
-1. Gennemgå og kør migrationen `supabase/migrations/0002_app_state.sql` på projektet
-   (SQL-editoren eller `supabase db push`). Den opretter to tabeller og funktionen
-   `tourspillet.app_state_put` og kan køres igen uden skade. Tjek at schemaet `tourspillet` er
-   under *Project Settings → Data API → Exposed schemas*.
+**Det skal du selv gøre:**
+1. Migrationerne `0002_app_state.sql` og `0003_enable_rls_base_tables.sql` er kørt på projektet
+   den 24/12-2026 (kan køres igen uden skade). Tilbage står at tilføje schemaet `tourspillet`
+   under *Project Settings → Data API → Exposed schemas* — uden det kan `/api/log` ikke nå tabellerne.
 2. I Vercel (Project Settings → Environment Variables) tilføj
    `SUPABASE_URL` og `SUPABASE_SERVICE_ROLE_KEY` (service-rollens nøgle — aldrig i
    browseren, aldrig i repoet) og `TOURSPILLET_SECRET` (en lang tilfældig kode).
