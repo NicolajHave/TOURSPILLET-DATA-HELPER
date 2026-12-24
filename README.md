@@ -45,6 +45,7 @@ npm run build:web             # validering + public/data/*.json + public/engine.
 npm run build:web -- --as-of 12 --out /tmp/e12   # bundt UDEN viden om etape ≥ 12
 npm test                      # enhedstest af motoren (node:test via tsx)
 npm run backtest              # no-lookahead backtest E1-18 → artifacts/backtest-baseline.json
+npm run backtest:multi        # flerløbs-backtest (69 etaper, 5 løb) → artifacts/backtest-multi.json
 npm run golden:check          # paritet: fladen headless mod artifacts/golden/golden.json
 npm run golden:capture        # (gen)optag gyldent facit — kun bevidst, efter modelændring
 ```
@@ -152,6 +153,20 @@ opdateret ca. 2 minutter efter.
 
 Koden står kun i Vercel og i din browser (indsend-siden) — aldrig i repoet,
 i bogmærkerne eller på andre sider.
+
+## Flerløbs-backtest (`npm run backtest:multi`)
+Motoren no-lookahead på **alle** løb i `fixtures/pcs/` (TdF 2025, Vuelta 2025,
+Dauphiné 2026, Suisse 2026, TdF 2026 — 69 etaper), ikke kun det løb modellen er
+tunet på. Form = alle resultater (rytterfiler + etapefiler) dateret før etapen;
+felt = startlisten minus udgåede (neutralt: pris/ejerandel 0 — de indgår ikke i
+styrke/expΔ). Måler pr. etape/profil/løb: Spearman ρ med bootstrap-interval
+("for få" ved < 5 etaper), top-10, vinderens model-rang, form-dækning, og en
+regel-kr-kaptajntest (etapeplacering + point + holdbonus + udgået-straf; UDEN
+klassement, trøjer og sen ankomst — data mangler) mod referencen "stærkeste
+form" og bagklogskab. Kalibrerer mod `npm run backtest` på TdF 2026 (paritet
+kontrolleres automatisk). Resultat: `artifacts/backtest-multi.json`
+(deterministisk grundlinje — kør før/efter en modelændring). Metode, tal,
+begrænsninger og datakrav til et "helt løb"-scrape: `docs/BACKTEST_MULTI.md`.
 
 ## Database
 Schema `tourspillet` i Supabase-projektet loge19 (`aypygqcwycpufpwqtxnl`).

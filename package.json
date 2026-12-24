@@ -29,7 +29,8 @@
     "golden:capture": "tsx scripts/golden/capture.ts",
     "golden:check": "tsx scripts/golden/capture.ts --check",
     "backtest": "tsx scripts/backtest.ts",
-    "test": "tsx --test 'test/**/*.test.ts'"
+    "test": "tsx --test 'test/**/*.test.ts'",
+    "backtest:multi": "tsx scripts/backtestMulti.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",

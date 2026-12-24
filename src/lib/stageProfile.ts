@@ -102,3 +102,25 @@ export function classifyStage(f: StageFeatures): StageProfile {
   if (climbDensity >= 7) return 'punch';
   return 'sprint';
 }
+
+/**
+ * RUTE-klassifikation af én etape (forudsigelsesmålet — flyttet 1:1 fra
+ * scripts/buildWeb.ts, så buildWeb og flerløbs-backtesten klassificerer
+ * etaper ens). `meta` = rækken i {løb}-{år}-stages.json (parcours-ikon, dato,
+ * disciplin); `info` = per-etape-filens `stage`-felt (km/hm/profileScore),
+ * hvis det findes. Rører IKKE historik-klassifikationen.
+ * Forfinelse: punch med høj absolut hårdhed (ps >= 100) = mur-finale
+ * (TdF26 E2 Montjuïc: ps 137) → 'punch_steep'.
+ */
+export function classifyRouteStage(meta: any, info: any = {}): StageProfile {
+  const ps = info.profileScore ?? meta.profileScore ?? undefined;
+  let profile = classifyStage({
+    distanceKm: info.distanceKm ?? meta.distanceKm ?? 0,
+    verticalM: info.verticalM ?? meta.verticalM ?? 0,
+    profileScore: ps,
+    parcoursType: meta.parcoursType ?? undefined,
+    summitFinish: meta.summitFinish ?? undefined, discipline: meta.discipline ?? 'road',
+  });
+  if (profile === 'punch' && ps !== undefined && ps >= 100) profile = 'punch_steep';
+  return profile;
+}

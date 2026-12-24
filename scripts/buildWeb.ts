@@ -29,7 +29,7 @@ import { readFileSync, readdirSync, writeFileSync, mkdirSync, mkdtempSync, copyF
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { buildSync } from 'esbuild';
-import { classifyStage, type StageProfile } from '../src/lib/stageProfile';
+import { classifyRouteStage, type StageProfile } from '../src/lib/stageProfile';
 import { mean } from '../src/lib/valueFormula';
 import { nameKey } from '../src/engine/names';
 import { coeffsFromArtifact } from '../src/lib/forecaster';
@@ -152,19 +152,9 @@ try {
         if (info.verticalM != null || info.profileScore != null) merged++;
       } catch { /* no per-stage file yet */ }
       const [dd, mm] = (s.date ?? '').split(/[/.]/);
-      const ps = info.profileScore ?? s.profileScore ?? undefined;
-      let profile = classifyStage({
-        distanceKm: info.distanceKm ?? s.distanceKm ?? 0,
-        verticalM: info.verticalM ?? s.verticalM ?? 0,
-        profileScore: ps,
-        parcoursType: s.parcoursType ?? undefined,
-        summitFinish: s.summitFinish ?? undefined, discipline: s.discipline ?? 'road',
-      });
-      // RUTE-forfinelse (rører ikke historik-klassifikationen): punch med høj
-      // absolut hårdhed (ps>=100) = mur-finale (E2 Montjuïc: ps 137) → stejl
-      // punch, hvor rene sprintere sorteres fra. Bløde punch (Vuelta-typen,
-      // ps 22-25) forbliver 'punch'.
-      if (profile === 'punch' && ps !== undefined && ps >= 100) profile = 'punch_steep';
+      // RUTE-forfinelse (punch med ps>=100 → punch_steep) ligger i
+      // classifyRouteStage (src/lib/stageProfile.ts) — delt med backtest:multi.
+      const profile = classifyRouteStage(s, info);
       return { stageNo: s.stageNo, date: dd && mm ? `2026-${mm.padStart(2, '0')}-${dd.padStart(2, '0')}` : null, profile };
     });
   console.log(`route: ${route!.length} TdF 2026-etaper klassificeret (auto-horisont aktiv); ${merged} m. per-etape-info (vert/ps).`);
