@@ -1,0 +1,23 @@
+# Validerer hver upload/ændring: fixtures (npm run validate), motorens
+# enhedstest og holdet-pipelinen. En rød markering på commit'en betyder, at
+# Vercel-builden (npm run build:web, som kører samme validering) også stopper.
+# Kun FEJL stopper builden; ADVARSLER (fx et manglende snapshot) gør ikke.
+name: validate
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run validate
+      - run: npm test
+      - run: npm run prove

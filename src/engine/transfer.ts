@@ -1,43 +1,68 @@
 // src/engine/transfer.ts — transfer-evaluator + hold-rådgiver-kernen
 // (flyttet 1:1 fra fladen; mirrors src/lib/transferEvaluator.ts).
 import type { EngineContext, Row } from './types';
-import { FIELD_VALUE, PAY_TTT, GC_DAILY, YELLOW, TEAM_KR, RS, DECAY, LOWCONF, ETAPEBONUS, rankForValue } from './rules';
-import { tttTeamStrength, teamWinProb } from './strength';
-import { mcEvByProfile } from './montecarlo';
+import { FIELD_VALUE, DNF_PEN, OUT_STAGE_EV, RS, DECAY, ETAPEBONUS, rankForValue } from './rules';
+import { stageSim } from './montecarlo';
+import { gcDayOf, jerseyKr } from './gc';
+import { dnfFor } from './context';
 
-/** EV for one rider on one profile: MC-forventet placeringsværdi + forventet
- *  holdbonus. (memo-cache ctx.evCache used by the squad advisor's 1000+ evaluations) */
-export function evOnProfile(ctx: EngineContext, rider: Row, profile: string): number {
-  const ck = ctx.evCache && rider.name + '|' + profile;
+/** expΔ fra brutto placering+holdbonus: DNF/DNS-hazard (empirisk pr. profil),
+ *  straf = blended DNF/DNS (officielt −50k/−100k). Samme formel i board og rådgiver. */
+export function stageEv(gross: number, pDnf: number): number {
+  return (1 - pDnf) * gross + pDnf * (-DNF_PEN);
+}
+
+/** Finalen for et ben: dagens finale (ctx.finale) gælder kun dagens profil på
+ *  1. ben; senere ben antages boulevard (ingen ruteanalyse endnu). */
+const legFinale = (ctx: EngineContext, profile: string, i: number) => (i === 0 && profile === ctx.profile ? ctx.finale || 'boulevard' : 'boulevard');
+
+/** expΔ for én rytter på én profil fra den FÆLLES simulering (stageSim) —
+ *  identisk med kandidat-tabellens r.ev for samme (profil, finale).
+ *  finale udeladt → dagens finale hvis profilen er dagens, ellers boulevard.
+ *  (memo-cache ctx.evCache bruges af rådgiverens 1000+ evalueringer) */
+export function evOnProfile(ctx: EngineContext, rider: Row, profile: string, finale?: string): number {
+  if (rider.out) return OUT_STAGE_EV; // udgået: DNS-straffen, ingen sandsynlighedsmasse
+  const fin = finale ?? legFinale(ctx, profile, 0);
+  const ck = ctx.evCache && rider.name + '|' + profile + '|' + fin;
   if (ctx.evCache && ctx.evCache.has(ck as string)) return ctx.evCache.get(ck as string)!;
-  let ev: number;
-  if (profile === 'ttt') {
-    // TTT (officielle regler): holdplacering betaler alle på holdet; GC-vækst
-    // efter kryds-rækkefølge. Deterministisk approx til horisont-brug.
-    const T = tttTeamStrength(ctx);
-    const tr = T.rank.get(rider.team) || 99, rr = T.riderRank.get(rider) || 999;
-    ev = (tr <= 5 ? PAY_TTT[tr - 1] : 0) + (rr <= 10 ? GC_DAILY[rr - 1] + (rr === 1 ? YELLOW : 0) : 0);
-  } else {
-    ev = (mcEvByProfile(ctx, profile).get(rider) ?? (FIELD_VALUE[profile] ?? 0)) + TEAM_KR * teamWinProb(ctx, rider.team, profile);
-  }
+  const sim = stageSim(ctx, profile, fin);
+  const i = sim.index.get(rider);
+  const place = i == null ? (profile === 'ttt' ? 0 : FIELD_VALUE[profile] ?? 0) : sim.evPlace[i];
+  const team = profile === 'ttt' ? 0 : (sim.team.bonus.get(rider.team) || 0);
+  const ev = stageEv(place + team, dnfFor(ctx, profile));
   if (ctx.evCache) ctx.evCache.set(ck as string, ev);
   return ev;
 }
 
-export interface Horizon { H: number; netGain: number; leverageAdjusted: number; confidence: number; flagged: boolean; requiredRank: number; requiredAvgDeltaY: number; }
+/** Forventet SAMLET vækst for én rytter på ét ben af horisonten: etape-EV
+ *  (evOnProfile) + GC- og trøjeindkomst (gcDayOf; på TTT ligger GC allerede i
+ *  etape-EV → kun trøjer), vægtet med P(fuldfører). GC/trøjer antages
+ *  konstante over horisonten (dagens stilling/bærere). Uden dette leddet kunne
+ *  "sælg GC-lederen, køb billig rytter" vinde på renten af frigjort kontant. */
+export function growthOnProfile(ctx: EngineContext, rider: Row, profile: string, finale?: string): number {
+  if (rider.out) return OUT_STAGE_EV; // udgået: ingen GC/trøjer
+  const gc = profile === 'ttt' ? jerseyKr(ctx, rider.name) : gcDayOf(ctx, rider);
+  return evOnProfile(ctx, rider, profile, finale) + (1 - dnfFor(ctx, profile)) * gc;
+}
+
+// "Lav tillid"-flaget (confidence < 0,6) er fjernet: confidence = 0,85^i når
+// først under 0,6 ved 5. ben, og horisonten er højst 3 etaper → kunne aldrig
+// udløses. confidence (0,85^i) beholdes som informativ diskonteringsvægt.
+export interface Horizon { H: number; netGain: number; leverageAdjusted: number; confidence: number; requiredRank: number; requiredAvgDeltaY: number; }
 
 /** Core swap math — mirrors src/lib/transferEvaluator.ts (parity-verified). */
 export function transferHorizons(ctx: EngineContext, X: Row, Y: Row, profiles: string[]) {
-  const legs = profiles.map((p) => ({ profile: p, evX: evOnProfile(ctx, X, p), evY: evOnProfile(ctx, Y, p) }));
+  const legs = profiles.map((p, i) => ({ profile: p, finale: legFinale(ctx, p, i), evX: growthOnProfile(ctx, X, p, legFinale(ctx, p, i)), evY: growthOnProfile(ctx, Y, p, legFinale(ctx, p, i)) }));
   const fee = Math.round(Y.price * RS.transferFee);
   const freedCash = X.price - Y.price;
-  let grossDisc = 0, keepDisc = 0, sumDisc = 0, levGross = 0;
+  let grossDisc = 0, keepDisc = 0, sumDisc = 0, levGross = 0, gcYDisc = 0;
   const horizons: Horizon[] = [];
   legs.forEach((leg, i) => {
     const w = Math.pow(DECAY, i);
     grossDisc += w * (leg.evY - leg.evX);
     keepDisc += w * leg.evX;
     sumDisc += w;
+    gcYDisc += w * (leg.evY - evOnProfile(ctx, Y, leg.profile, leg.finale)); // Y's GC/trøje-del (kræver ingen placering)
     levGross += w * (leg.evY * (1 - Y.own) - leg.evX * (1 - X.own));
     const H = i + 1;
     const interestAdj = freedCash * RS.interestRate * H;
@@ -45,8 +70,10 @@ export function transferHorizons(ctx: EngineContext, X: Row, Y: Row, profiles: s
     const leverageAdjusted = levGross - fee + interestAdj;
     const confidence = Math.pow(DECAY, i);
     const requiredAvgDeltaY = (fee - interestAdj + keepDisc) / sumDisc;
-    const requiredRank = rankForValue(requiredAvgDeltaY, legs[0].profile);
-    horizons.push({ H, netGain, leverageAdjusted, confidence, flagged: confidence < LOWCONF, requiredRank, requiredAvgDeltaY });
+    // "Sikkerhed": hvilken etapeplacering Y skal snitte — Y's egen GC-/trøje-
+    // indkomst kommer uden placering og trækkes fra målet.
+    const requiredRank = rankForValue(requiredAvgDeltaY - gcYDisc / sumDisc, legs[0].profile);
+    horizons.push({ H, netGain, leverageAdjusted, confidence, requiredRank, requiredAvgDeltaY });
   });
   return { legs, fee, freedCash, horizons };
 }
@@ -69,7 +96,7 @@ export function expEtapebonus(squad: Row[]): number {
 export interface Proposal { X: Row; Y: Row; best: Horizon; dBonus: number; today: number; }
 
 /** Squad advisor (greedy single-swap): alle lovlige 1-skifter fra holdet,
- *  sorteret efter bedste ikke-flagede horisonts netGain. */
+ *  sorteret efter bedste horisonts netGain. */
 export function adviseCore(ctx: EngineContext, squad: Row[], bank: number, profiles: string[]) {
   const teamCount = new Map<string, number>();
   squad.forEach((r) => teamCount.set(r.team, (teamCount.get(r.team) || 0) + 1));
@@ -79,13 +106,12 @@ export function adviseCore(ctx: EngineContext, squad: Row[], bank: number, profi
   const proposals: Proposal[] = [];
   for (const X of squad) {
     for (const Y of ctx.field) {
-      if (squad.includes(Y) || Y.ex) continue;                       // ⚑ = kan ikke købes
+      if (squad.includes(Y) || Y.ex || Y.out) continue;              // ⚑/udgået = kan ikke købes
       if (Y.price > X.price + bank) continue;                         // budget
       const cnt = (teamCount.get(Y.team) || 0) - (X.team === Y.team ? 1 : 0);
       if (cnt >= 2) continue;                                         // max 2 pr. rigtigt hold
       const t = transferHorizons(ctx, X, Y, profiles);
-      const ok = t.horizons.filter((h) => !h.flagged);
-      const best = (ok.length ? ok : t.horizons).reduce((a, b) => (b.netGain > a.netGain ? b : a));
+      const best = t.horizons.reduce((a, b) => (b.netGain > a.netGain ? b : a));
       const dBonus = expEtapebonus(squad.map((m) => (m === X ? Y : m))) - baseBonus;
       // "i dag" = køb minus sælg ALENE på dagens etape (horisontens 1. ben).
       // Negativ = skiftet er til de KOMMENDE etaper → timing-rådet "vent".

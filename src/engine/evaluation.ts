@@ -73,7 +73,14 @@ export function stageEvalCore(L: LogEntry, actual: Map<string, number>, outNames
 // nameKey→pris) → realiseret Δ pr. rytter, holdtotal (kaptajn×2), felt-baseline.
 // Gemmer L.realized hvis store=true. `field` = sidste fallback for før-pris
 // (fladen: det aktuelt beregnede felt, hvis der er ét).
-export function facitCore(L: LogEntry, afterByKey: Map<string, number>, beforeMap: Record<string, number> | null, store: boolean, field?: Row[] | null) {
+// UKENDT ≠ 0: mangler før- eller efter-prisen for en rytter, er hans Δ
+// UKENDT (d = null, known = false) — ikke "ingen ændring". Han tæller ikke med
+// i holdtotalen, og realized.unknown lister navnene, så siden kan vise det.
+// VINDUE: `win` (fra facitWindow) fortæller hvilke etaper Δ dækker. Mangler
+// snapshottet efter N−1, dækker facit for N flere etaper (E8 = E7+E8) — det
+// markeres i realized.window/multiStage og i summary, i stedet for stiltiende.
+export interface FacitWindow { from: number; to: number; stages: number[]; multiStage: boolean }
+export function facitCore(L: LogEntry, afterByKey: Map<string, number>, beforeMap: Record<string, number> | null, store: boolean, field?: Row[] | null, win?: FacitWindow | null) {
   const cands = L.candidates || [];
   const beforeOf = (nm: string) => {
     if (beforeMap) { const v = beforeMap[nameKey(nm)]; if (v != null) return v; }
@@ -87,17 +94,43 @@ export function facitCore(L: LogEntry, afterByKey: Map<string, number>, beforeMa
   const fieldMean = allN > 0 ? allSum / allN : 0;
   const team = (L.myTeam || '').split(',').map((s) => s.trim()).filter(Boolean);
   const capN = L.myCaptain || '';
-  let teamTotal = 0; const teamRows: Array<{ nm: string; d: number; isCap: boolean }> = [];
-  for (const nm of team) { const d = deltaOf(nm) || 0; const isCap = nameKey(nm) === nameKey(capN); teamTotal += d + (isCap ? d : 0); teamRows.push({ nm, d, isCap }); }
-  teamRows.sort((a, b) => b.d - a.d);
+  let teamTotal = 0; const teamRows: Array<{ nm: string; d: number | null; known: boolean; isCap: boolean }> = [];
+  for (const nm of team) {
+    const d = deltaOf(nm); const isCap = nameKey(nm) === nameKey(capN);
+    if (d != null) teamTotal += d + (isCap ? d : 0);
+    teamRows.push({ nm, d, known: d != null, isCap });
+  }
+  // kendte efter Δ (faldende), ukendte sidst
+  teamRows.sort((a, b) => (b.d ?? -Infinity) - (a.d ?? -Infinity));
+  const unknown = teamRows.filter((r) => !r.known).map((r) => r.nm);
+  const knownRows = teamRows.filter((r) => r.known);
   const capDelta = deltaOf(capN);
   const modelCapDelta = L.modelCaptain ? deltaOf(L.modelCaptain) : null;
-  const teamPer = team.length ? teamRows.reduce((s, r) => s + r.d, 0) / team.length : 0;
+  const teamPer = knownRows.length ? knownRows.reduce((s, r) => s + (r.d as number), 0) / knownRows.length : 0;
   const beatField = teamPer - fieldWeighted;
-  const summary = `REALISERET: mit hold ${kr(teamTotal)} kr (m. kaptajn×2) · pr. rytter ${kr(teamPer)} vs felt(ejer-vægtet) ${kr(fieldWeighted)} → ${beatField >= 0 ? 'SLOG feltet +' : 'under feltet '}${kr(beatField)}/rytter`
-    + ` · min kaptajn ${capN} ${kr(capDelta || 0)}` + (L.modelCaptain ? ` · model-kaptajn ${L.modelCaptain} ${kr(modelCapDelta || 0)}` : '');
+  const krOr = (d: number | null) => (d == null ? 'ukendt' : kr(d));
+  const multi = !!(win && win.multiStage);
+  const summary = (multi ? `⚠ DÆKKER ${win!.stages.length} ETAPER (E${win!.stages.join('+E')}): snapshot efter E${win!.to - 1} mangler · ` : '')
+    + `REALISERET: mit hold ${kr(teamTotal)} kr (m. kaptajn×2) · pr. rytter ${kr(teamPer)} vs felt(ejer-vægtet) ${kr(fieldWeighted)} → ${beatField >= 0 ? 'SLOG feltet +' : 'under feltet '}${kr(beatField)}/rytter`
+    + ` · min kaptajn ${capN} ${krOr(capDelta)}` + (L.modelCaptain ? ` · model-kaptajn ${L.modelCaptain} ${krOr(modelCapDelta)}` : '')
+    + (unknown.length ? ` · UKENDT Δ (ingen pris): ${unknown.join(', ')}` : '');
   if (store) {
-    L.realized = { teamTotal: Math.round(teamTotal), teamPerRider: Math.round(teamPer), fieldWeighted: Math.round(fieldWeighted), fieldMean: Math.round(fieldMean), beatFieldPerRider: Math.round(beatField), myCaptainDelta: capDelta == null ? null : Math.round(capDelta), modelCaptainDelta: modelCapDelta == null ? null : Math.round(modelCapDelta), evaluatedAt: new Date().toISOString().slice(0, 10) };
+    L.realized = {
+      teamTotal: Math.round(teamTotal), teamPerRider: Math.round(teamPer), fieldWeighted: Math.round(fieldWeighted), fieldMean: Math.round(fieldMean), beatFieldPerRider: Math.round(beatField), myCaptainDelta: capDelta == null ? null : Math.round(capDelta), modelCaptainDelta: modelCapDelta == null ? null : Math.round(modelCapDelta), evaluatedAt: new Date().toISOString().slice(0, 10),
+      ...(unknown.length ? { unknown } : {}),
+      ...(win ? { window: { from: win.from, to: win.to, stages: win.stages }, multiStage: multi } : {}),
+    };
   }
-  return { summary, teamRows, fieldWeighted, teamPer, beatField };
+  return { summary, teamRows, fieldWeighted, teamPer, beatField, unknown, window: win ?? null, multiStage: multi };
+}
+
+/** Facit-vinduet for etape N: før-snapshot = nærmeste after-M med M < N i
+ *  prishistorikken. Bruger snap.facitWindows (buildWeb) når det findes, ellers
+ *  samme opslag direkte på priceHistory. null = ingen før-pris. */
+export function facitWindow(snap: { priceHistory?: Record<string, Record<string, number>>; facitWindows?: Record<string, FacitWindow> }, N: number): (FacitWindow & { before: Record<string, number> }) | null {
+  const PH = snap.priceHistory || {};
+  const w = snap.facitWindows && snap.facitWindows[N];
+  if (w && PH[w.from]) return { ...w, before: PH[w.from] };
+  for (let M = N - 1; M >= 0; M--) if (PH[M]) return { from: M, to: N, stages: Array.from({ length: N - M }, (_, k) => M + 1 + k), multiStage: N - M > 1, before: PH[M] };
+  return null;
 }

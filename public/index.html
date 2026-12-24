@@ -15,6 +15,8 @@
     --muted: #7a7668;
     --green: #1e7d3c;
     --red: #c0261d;
+    --pos: var(--green);      /* bruges af slet-knap/skift-bokse; var ikke defineret før */
+    --neg: var(--red);
     font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
   }
   * { box-sizing: border-box; }
@@ -38,7 +40,9 @@
   .card h2 .step { display: inline-block; background: var(--jaune); border: 1.5px solid var(--ink); border-radius: 999px; width: 22px; height: 22px; line-height: 20px; text-align: center; font-size: .8rem; margin-right: 8px; }
 
   textarea { width: 100%; height: 88px; font-family: ui-monospace, Consolas, monospace; font-size: .78rem; border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: #fffdf6; }
-  textarea:focus, select:focus, input:focus { outline: 2px solid var(--jaune); border-color: var(--ink); }
+  /* tydelig, mørk fokusring (gul på hvid var 1,4:1) */
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  textarea:focus, select:focus, input:focus { border-color: var(--ink); }
   .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
   select, input[type=text], input:not([type]) { font-size: .88rem; padding: 6px 9px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
   button { font-size: .88rem; font-weight: 700; padding: 7px 16px; border: 1.5px solid var(--ink); border-radius: 8px; background: var(--jaune); color: var(--ink); cursor: pointer; }
@@ -58,7 +62,30 @@
   details.howto code { background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: .95em; }
   .keyline { font-size: .82rem; color: var(--ink); margin: 4px 2px 10px; line-height: 1.5; }
 
-  .warn { background: #fdeceb; border-left: 4px solid var(--red); padding: 8px 12px; border-radius: 6px; font-size: .85rem; margin-top: 12px; }
+  .warn { background: #fdeceb; border-left: 4px solid var(--neg); padding: 8px 12px; border-radius: 6px; font-size: .85rem; margin-top: 12px; line-height: 1.45; }
+  .capline:empty { display: none; }
+  #calcmsg .warn { margin: 0 0 12px; }
+  .warn.ok { background: #e9f5ec; border-left-color: var(--pos); }
+  .warn.note { background: var(--jaune-soft); border-left-color: #e6a700; }
+  .warn p { margin: 0 0 6px; }
+  .warn .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .tablewrap { overflow-x: auto; max-width: 100%; }
+  main, .card, .controls > * { min-width: 0; }
+  .hiddenstate { margin-top: 10px; padding: 8px 12px; border: 1px dashed var(--ink); border-radius: 8px; background: var(--jaune-soft); font-size: .84rem; line-height: 1.6; }
+  .hiddenstate .hrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+  .hiddenstate .stale { margin: 4px 0 0; color: var(--neg); font-weight: 600; }
+  .chip { display: inline-flex; align-items: center; background: #fff; border: 1px solid var(--ink); border-radius: 999px; padding: 0 2px 0 10px; font-size: .8rem; }
+  .chip button { border: none; background: none; padding: 0 8px; min-height: 28px; font-size: .9rem; border-radius: 999px; color: var(--ink); }
+  .chip button:hover { background: var(--ink); color: var(--jaune); }
+  button.linkbtn { background: none; border: none; padding: 2px 6px; text-decoration: underline; font-weight: 600; font-size: .82rem; }
+  button.linkbtn:hover { background: none; color: var(--ink); text-decoration-thickness: 2px; }
+  /* trykflader mindst 44 px på touch / smalle skærme */
+  @media (pointer: coarse), (max-width: 700px) {
+    button, select, input:not([type=file]), textarea { min-height: 44px; }
+    .flagbtn { min-width: 44px; min-height: 44px; }
+    .chip button { min-width: 44px; min-height: 44px; }
+    button.linkbtn { min-height: 44px; }
+  }
 
   table { border-collapse: collapse; width: 100%; font-size: .84rem; margin-top: 10px; }
   th { text-align: right; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); border-bottom: 2px solid var(--ink); padding: 6px; }
@@ -69,12 +96,12 @@
   tr.ex td { color: #b6b2a4; text-decoration: line-through; }
   tr.ex td:last-child { text-decoration: none; }
   .pos { color: var(--green); } .neg { color: var(--red); }
-  .ownbar { display: inline-block; min-width: 44px; padding: 1px 6px; border-radius: 4px; background: linear-gradient(90deg, var(--jaune) var(--w, 0%), #f1efe6 var(--w, 0%)); font-variant-numeric: tabular-nums; }
+  .ownbar { display: inline-block; min-width: 54px; text-align: center; padding: 1px 6px; border-radius: 4px; background: linear-gradient(90deg, var(--jaune) var(--w, 0%), #f1efe6 var(--w, 0%)); font-variant-numeric: tabular-nums; }
   .flagbtn { border: none; background: none; cursor: pointer; font-size: .95rem; padding: 0 4px; opacity: .45; }
   .flagbtn:hover { opacity: 1; background: none; color: inherit; }
   tr.ex .flagbtn { opacity: 1; }
 
-  .capline { margin: 10px 2px 0; font-size: .95rem; }
+  .capline { margin: 10px 2px 0; font-size: .95rem; border-left: 4px solid var(--jaune); padding: 4px 0 4px 10px; border-radius: 4px; }
   .capline b { background: var(--jaune); padding: 1px 8px; border-radius: 6px; border: 1px solid var(--ink); }
 
   footer { max-width: 1000px; margin: 0 auto; padding: 0 16px 30px; color: var(--muted); font-size: .75rem; }
@@ -87,6 +114,7 @@
 </div></div>
 
 <main>
+<div id="corruptbox" aria-live="polite"></div>
 <p class="keyline"><b>Mål: bliv nr. 1 — ikke ved at samle flest point, men ved at eje de rigtige ryttere som få andre har.</b> Værktøjet rangerer efter <b>leverage</b>: en rytter der scorer stort OG er lavt ejet rykker dig forbi feltet.</p>
 <details class="howto">
   <summary>Sådan bruger du fladen (5 trin)</summary>
@@ -102,7 +130,7 @@
 
 <div class="card">
   <h2><span class="step">1</span>Snapshot & etape</h2>
-  <textarea id="snap" placeholder="Indsæt rå JSON fra GET /api/games/{gameId}/players …"></textarea>
+  <textarea id="snap" aria-label="Holdet-snapshot (JSON fra /players)" placeholder="Indsæt rå JSON fra GET /api/games/{gameId}/players …"></textarea>
   <div class="controls">
     <label id="stagewrap" style="display:none">TdF-etape
       <select id="stagepick"><option value="">manuel</option></select>
@@ -128,11 +156,12 @@
       <select id="sort"><option value="lev">leverage</option><option value="ev">expectedDelta</option><option value="sigma">varians (σ)</option><option value="perMio">expΔ pr. mio. (enablers)</option><option value="gcDay">GC-indkomst/dag</option></select>
     </label>
     <label title="Filtrér kandidatlisten til bunden af markedet — hvad har du at rykke med på de billige pladser? Kombinér med sortering 'expΔ pr. mio.' for enabler-jagten.">Prisloft
-      <select id="pricecap"><option value="">alle</option><option value="4500000">≤ 4,5 mio (bunden)</option></select>
+      <select id="pricecap"><option value="">alle</option><option value="4500000">≤ 4.500.000 kr (bunden)</option></select>
     </label>
     <button id="go">Beregn</button>
     <span id="status" class="muted"></span>
   </div>
+  <div id="hiddenstate" class="hiddenstate" hidden></div>
   <div class="controls" style="margin-top:6px" title="TRØJE-INDKOMST (officielle regler: 25k/25k/15k pr. dag i trøjen — gul er allerede i GC-kanalen via den ægte stilling). Manuel fundamental-input: sæt bærerne efter seneste etape; indkomsten lægges i +GC-kolonnen og kaptajn-regnestykket. Ryd feltet hvis trøjen skifter.">
     <label>💚 Point <input id="jGreen" list="riderlist" placeholder="bærer" style="width:140px"></label>
     <label>🔴 Bjerg <input id="jPolka" list="riderlist" placeholder="bærer" style="width:140px"></label>
@@ -144,6 +173,7 @@
 
 <div class="card">
   <h2><span class="step">2</span>Kandidater</h2>
+  <div id="calcmsg"></div>
   <p class="keyline">Top 50 sorteret efter dit valg (standard: <b>leverage</b> — bedst øverst). 👑 = anbefalet kaptajn. <b>Hold musen over en rytter</b> for hele forklaringen.</p>
   <details class="howto">
     <summary>Hvad betyder kolonnerne?</summary>
@@ -156,10 +186,10 @@
       <li><b>leverage</b> — expΔ vægtet for lav ejerandel. <b>Dette er #1-målet: hovedsorteringen.</b></li>
     </ul>
   </details>
-  <p class="muted"><b>Tip:</b> sæt <b>Prisloft ≤ 4,5 mio</b> + sortér på <b>Δ/mio</b> for at finde billige ryttere at fylde holdet op med.</p>
-  <table id="tbl"><thead><tr>
+  <p class="muted"><b>Tip:</b> sæt <b>Prisloft ≤ 4.500.000 kr</b> + sortér på <b>Δ/mio</b> for at finde billige ryttere at fylde holdet op med.</p>
+  <div class="tablewrap"><table id="tbl"><thead><tr>
     <th>#</th><th>Rytter</th><th>Hold</th><th>Ejer%</th><th>Pris</th><th>expΔ (kr)</th><th title="spredning på placeringsværdien (Monte-Carlo)">±σ</th><th title="expΔ pr. million pris — jo højere, jo bedre budget-værdi">Δ/mio</th><th title="forventet sammenlagt-vækst pr. dag (officielle tabeller + trøje-input) — IKKE lagt i expΔ; brug som tie-breaker">GC/dag</th><th>leverage</th><th>⚑</th>
-  </tr></thead><tbody></tbody></table>
+  </tr></thead><tbody></tbody></table></div>
   <p class="capline" id="capline"></p>
   <p class="muted" id="exline"></p>
   <div id="outlook"></div>
@@ -208,14 +238,14 @@
     </ul>
   </details>
   <div class="controls" id="teamwrap">
-    <select class="tpick" id="t1"><option value="">— rytter 1 —</option></select>
-    <select class="tpick" id="t2"><option value="">— rytter 2 —</option></select>
-    <select class="tpick" id="t3"><option value="">— rytter 3 —</option></select>
-    <select class="tpick" id="t4"><option value="">— rytter 4 —</option></select>
-    <select class="tpick" id="t5"><option value="">— rytter 5 —</option></select>
-    <select class="tpick" id="t6"><option value="">— rytter 6 —</option></select>
-    <select class="tpick" id="t7"><option value="">— rytter 7 —</option></select>
-    <select class="tpick" id="t8"><option value="">— rytter 8 —</option></select>
+    <select class="tpick" id="t1" aria-label="Rytter 1 på mit hold"><option value="">— rytter 1 —</option></select>
+    <select class="tpick" id="t2" aria-label="Rytter 2 på mit hold"><option value="">— rytter 2 —</option></select>
+    <select class="tpick" id="t3" aria-label="Rytter 3 på mit hold"><option value="">— rytter 3 —</option></select>
+    <select class="tpick" id="t4" aria-label="Rytter 4 på mit hold"><option value="">— rytter 4 —</option></select>
+    <select class="tpick" id="t5" aria-label="Rytter 5 på mit hold"><option value="">— rytter 5 —</option></select>
+    <select class="tpick" id="t6" aria-label="Rytter 6 på mit hold"><option value="">— rytter 6 —</option></select>
+    <select class="tpick" id="t7" aria-label="Rytter 7 på mit hold"><option value="">— rytter 7 —</option></select>
+    <select class="tpick" id="t8" aria-label="Rytter 8 på mit hold"><option value="">— rytter 8 —</option></select>
   </div>
   <div class="controls">
     <label>Bank (kr) <input id="advbank" placeholder="0" style="width:110px" /></label>
@@ -236,21 +266,26 @@
   <p class="muted">Gemmer hele beslutnings-snapshottet — hver kandidats ejerandel PÅ
   BESLUTNINGSTIDSPUNKTET, modellens anbefaling, dine ⚑-udelukkelser og dit valgte
   hold/kaptajn — så kontrærhed kan måles bagefter. <b>Hold = dine 8 dropdowns fra trin 4</b>;
-  kaptajnen vælges blandt netop de 8 (ingen tastefejl). Eksportér jævnligt som JSON;
+  kaptajnen vælges blandt netop de 8 (ingen tastefejl). Download loggen jævnligt;
   ryddet cache sletter ellers localStorage.</p>
   <div class="controls">
     <label>Etape <select id="logstage"><option value="">følger TdF-etape…</option></select></label>
     <label>Min kaptajn <select id="mycaptain"><option value="">vælg blandt dine 8…</option></select></label>
     <button id="savelog">Gem beslutning</button>
-    <button id="exportlog" class="ghost">Eksportér JSON</button>
+    <button id="exportlog" class="ghost">Download log (.json)</button>
+    <button id="copylog" class="ghost">Kopiér</button>
+    <button id="importlog" class="ghost">Importér log…</button>
+    <input type="file" id="importfile" accept=".json,application/json" hidden aria-label="Vælg log-fil (.json) at importere">
     <span id="logstatus" class="muted"></span>
   </div>
+  <div id="exportinfo" class="muted"></div>
+  <div id="logmsg"></div>
   <p class="keyline" style="margin-top:14px">✨ <b>Du behøver intet gøre her efter etapen</b> — så snart du har scrapet + uploadet (PCS + holdet) og Vercel har deployet, auto-evalueres alle dine loggede beslutninger ved næste load (banneret ovenfor). Felterne nedenfor er kun til at køre en <b>enkelt</b> etape manuelt (fx før alt er deployet).</p>
   <details class="howto"><summary>Manuel etape-evaluering (valgfrit)</summary><ul>
     <li>Indsæt etaperesultatet (JSON fra pcs-results-snippet) → «Evaluér etape» scorer den loggede beslutning: kaptajn-placering, top-10-hit, rang-korrelation (ρ) og udgåede.</li>
   </ul></details>
   <div class="controls">
-    <textarea id="stageresult" placeholder='{"stage": …, "results": [{"rank":1,"status":"OK","riderName":"POGAČAR Tadej",…}, …]}' style="min-height:64px;flex:1"></textarea>
+    <textarea id="stageresult" aria-label="Etaperesultat (JSON fra pcs-results-snippet)" placeholder='{"stage": …, "results": [{"rank":1,"status":"OK","riderName":"POGAČAR Tadej",…}, …]}' style="min-height:64px;flex:1"></textarea>
   </div>
   <div class="controls">
     <button id="evalstage">Evaluér etape mod loggen</button>
@@ -264,14 +299,14 @@
   indsæt FØR du uploader det nye snapshot og genindlæser fladen (den bruger det aktuelt
   indlæste snapshot som "før"-priser).</p>
   <div class="controls">
-    <textarea id="valuesnap" placeholder='{"items":[{"personId":…,"price":…}, …],"_embedded":{…}}  ← næste dags holdet /players' style="min-height:64px;flex:1"></textarea>
+    <textarea id="valuesnap" aria-label="Næste dags holdet-snapshot (JSON)" placeholder='{"items":[{"personId":…,"price":…}, …],"_embedded":{…}}  ← næste dags holdet /players' style="min-height:64px;flex:1"></textarea>
   </div>
   <div class="controls">
     <button id="evalvalue">Evaluér faktisk værdi (holdet-point)</button>
     <span id="valuestatus" class="muted"></span>
   </div>
   <div id="valueout"></div>
-  <table id="logtbl"><thead><tr><th>Dato</th><th>Etape</th><th>Profil</th><th>Model-kaptajn</th><th>Mit hold</th><th>Min kaptajn</th><th>#kand.</th><th>Faktisk udfald (redigér efter etapen)</th><th>slet</th></tr></thead><tbody></tbody></table>
+  <div class="tablewrap"><table id="logtbl"><thead><tr><th>Dato</th><th>Etape</th><th>Profil</th><th>Model-kaptajn</th><th>Mit hold</th><th>Min kaptajn</th><th>#kand.</th><th>Faktisk udfald (redigér efter etapen)</th><th>slet</th></tr></thead><tbody></tbody></table></div>
 </div>
 </main>
 
@@ -287,17 +322,131 @@ Kalibreret TdF 2025, holdout Vuelta 2025. Leverage valideres LIVE — det er for
 // (CTX = felt + caches) pr. "Beregn".
 const {
   kr, nameKey, prepareSnap, computeBoard, decisionRecord, evOnProfile, gcDayOf,
-  transferHorizons, adviseCore, tournamentSim, stageEvalCore, facitCore,
-  TEAM_KR, GC_DAILY, YELLOW, OPP_N, TSAMPLES,
+  transferHorizons, adviseCore, tournamentSim, stageEvalCore, facitCore, facitWindow,
+  GC_DAILY, YELLOW, OPP_N, TSAMPLES,
 } = Engine;
 let SNAP = null;
 let CTX = null; // motor-kontekst for seneste "Beregn" (CTX.field === window._field)
 const $ = (id) => document.getElementById(id);
 
+// ---- fælles formatering: kronebeløb og procenter (ét sted, ét udseende) ----
+// fmtKr: 1.234 (tal), { unit } → "1.234 kr", { sign } → "+1.234". fmtPct: 0,22 → "22 %".
+const fmtKr = (n, o = {}) => {
+  if (n == null || !isFinite(n)) return '–';
+  return (o.sign && n >= 0 ? '+' : '') + kr(n) + (o.unit ? '\u00a0kr' : '');
+};
+const fmtPct = (x, d = 0) => (x == null || !isFinite(x) ? '–' : (x * 100).toFixed(d).replace('.', ',') + '\u00a0%');
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ---- synlige beskeder (genbruger .warn) og tabel-wrappere ----
+// opts: acts = [{ label, fn }] — én konkret handling pr. boks.
+function showBox(el, html, cls = '', acts = []) {
+  if (!el) return;
+  el.innerHTML = `<div class="warn ${cls}" role="status"><p>${html}</p>${acts.length ? '<div class="acts"></div>' : ''}</div>`;
+  const row = el.querySelector('.acts');
+  acts.forEach((a) => { const b = document.createElement('button'); b.textContent = a.label; b.onclick = a.fn; row.appendChild(b); });
+}
+function wrapTables(root) {
+  root.querySelectorAll('table').forEach((t) => {
+    if (t.parentElement && t.parentElement.classList.contains('tablewrap')) return;
+    const w = document.createElement('div'); w.className = 'tablewrap';
+    t.replaceWith(w); w.appendChild(t);
+  });
+}
+function setHTML(el, html) { el.innerHTML = html; wrapTables(el); }
+// fejl i et resultatfelt: tydelig boks i stedet for lille grå tekst
+function fail(outId, statusId, msg, acts) { if (statusId) $(statusId).textContent = ''; showBox($(outId), msg, '', acts); }
+const needCompute = (outId, statusId) => fail(outId, statusId, 'Tryk <b>Beregn</b> i trin 1 først — så kender siden rytterne.', [{ label: 'Beregn nu', fn: compute }]);
+
+// ---- localStorage: aldrig stop siden pga. korrupt data ----
+const STORE_LABEL = {
+  paperTrades: 'din log (trin 5)', excludedRiders: 'listen over udelukkede ryttere (⚑)', jerseyHolders: 'trøjebærerne',
+  myTeamPicks: 'dit hold (trin 4)', uiPrefs: 'dine gemte valg (sortering, prisloft, bank)', stateMeta: 'noten om hvornår ⚑/trøjer blev sat', lastExport: 'datoen for sidste eksport',
+};
+const CORRUPT = {};   // key → fejltekst
+const STORE_ERR = {}; // key → fejl ved skrivning
+function readJSON(key, fallback, type) {
+  let raw;
+  try { raw = localStorage.getItem(key); } catch (e) { CORRUPT[key] = 'localStorage er ikke tilgængelig'; renderCorrupt(); return fallback; }
+  if (raw == null) { delete CORRUPT[key]; return fallback; }
+  try {
+    const v = JSON.parse(raw);
+    const ok = type === 'array' ? Array.isArray(v) : type === 'object' ? (v && typeof v === 'object' && !Array.isArray(v)) : true;
+    if (!ok) throw new Error('forkert form (forventede ' + (type === 'array' ? 'en liste' : 'et objekt') + ')');
+    if (CORRUPT[key]) { delete CORRUPT[key]; renderCorrupt(); }
+    return v;
+  } catch (e) {
+    if (CORRUPT[key] !== e.message) { CORRUPT[key] = e.message; renderCorrupt(); }
+    return fallback;
+  }
+}
+function writeJSON(key, val) {
+  if (CORRUPT[key]) return false; // overskriv aldrig korrupt data uden at brugeren har valgt det
+  try { localStorage.setItem(key, JSON.stringify(val)); if (STORE_ERR[key]) { delete STORE_ERR[key]; renderCorrupt(); } return true; }
+  catch (e) { STORE_ERR[key] = e.message; renderCorrupt(); return false; }
+}
+function renderCorrupt() {
+  const box = $('corruptbox'); if (!box) return;
+  const keys = Object.keys(CORRUPT), errs = Object.keys(STORE_ERR);
+  if (!keys.length && !errs.length) { box.innerHTML = ''; return; }
+  box.innerHTML = '';
+  keys.forEach((k) => {
+    const d = document.createElement('div'); d.className = 'warn';
+    d.innerHTML = `<p><b>Kunne ikke læse ${esc(STORE_LABEL[k] || k)}</b> (gemt data er beskadiget: ${esc(CORRUPT[k])}). Resten af siden virker, men denne del er slået fra, og nye ændringer gemmes ikke, før du har valgt.</p><div class="acts"></div>`;
+    const acts = d.querySelector('.acts');
+    const dl = document.createElement('button'); dl.className = 'ghost'; dl.textContent = 'Download de ødelagte data';
+    dl.onclick = () => { try { downloadBlob(localStorage.getItem(k) || '', `${k}-ødelagt.txt`, 'text/plain'); } catch (e) { alert('Kunne ikke downloade: ' + e.message); } };
+    const rs = document.createElement('button'); rs.textContent = `Nulstil kun ${STORE_LABEL[k] || k}`;
+    rs.onclick = () => {
+      if (!confirm(`Slet de ødelagte data for ${STORE_LABEL[k] || k}? Det kan ikke fortrydes (download dem først, hvis du vil beholde dem).`)) return;
+      try { localStorage.removeItem(k); } catch (e) {}
+      delete CORRUPT[k]; location.reload();
+    };
+    acts.append(dl, rs); box.appendChild(d);
+  });
+  errs.forEach((k) => {
+    const d = document.createElement('div'); d.className = 'warn';
+    d.innerHTML = `<p><b>Kunne ikke gemme ${esc(STORE_LABEL[k] || k)}</b> i browseren (${esc(STORE_ERR[k])}). Er privat browsing slået til, eller er lageret fuldt? Download loggen, så du ikke mister den.</p>`;
+    box.appendChild(d);
+  });
+}
+function downloadBlob(text, filename, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement('a'); a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+const todayStr = () => new Date().toISOString().slice(0, 10);
+
+// statusfelter og resultatfelter annonceres af skærmlæsere
+['status', 'tstatus', 'advstatus', 'tourstatus', 'evalstatus', 'valuestatus', 'logstatus', 'meta', 'capline', 'exline', 'calcmsg',
+  'tout', 'advout', 'tourout', 'evalout', 'valueout', 'logmsg', 'exportinfo', 'breakwarn', 'autoevalbanner']
+  .forEach((id) => { const e = $(id); if (e) e.setAttribute('aria-live', 'polite'); });
+
+// ---- huskede valg: sortering, prisloft, bank (+ seneste etape pr. snapshot) ----
+const PREFKEY = 'uiPrefs';
+function loadPrefs() {
+  const p = readJSON(PREFKEY, {}, 'object');
+  for (const id of ['sort', 'pricecap']) {
+    if (p[id] != null && [...$(id).options].some((o) => o.value === String(p[id]))) $(id).value = String(p[id]);
+  }
+  if (typeof p.bank === 'string') $('advbank').value = p.bank;
+}
+function savePrefs(extra) {
+  const old = readJSON(PREFKEY, {}, 'object');
+  writeJSON(PREFKEY, Object.assign(old, { sort: $('sort').value, pricecap: $('pricecap').value, bank: $('advbank').value }, extra || {}));
+}
+
 // ---- nyheds-/styrtflag (manuel fundamental-input, persisteret) ----
 const EXKEY = 'excludedRiders';
-const getExcluded = () => new Set(JSON.parse(localStorage.getItem(EXKEY) || '[]'));
-const saveExcluded = (s) => localStorage.setItem(EXKEY, JSON.stringify([...s]));
+const META = 'stateMeta'; // hvilken etape var valgt, da ⚑/trøjer sidst blev ændret
+const curStageNo = () => { const v = $('stagepick') && $('stagepick').value; return v ? +v : null; };
+function setStateMeta(kind) { const m = readJSON(META, {}, 'object'); m[kind] = curStageNo(); writeJSON(META, m); }
+const getExcluded = () => new Set(readJSON(EXKEY, [], 'array'));
+const saveExcluded = (s) => {
+  if (s.size) writeJSON(EXKEY, [...s]); else { try { localStorage.removeItem(EXKEY); } catch (e) {} }
+  setStateMeta('ex'); renderHidden();
+};
 
 // ---- mit hold: 8 dropdowns (trin 4), genbruges af loggen (trin 5) ----------
 const TPKEY = 'myTeamPicks';
@@ -308,7 +457,7 @@ function syncCaptain() {
   cap.innerHTML = '<option value="">vælg blandt dine 8…</option>' + teamPicks().map((n) => `<option${n === cur ? ' selected' : ''}>${n}</option>`).join('');
 }
 function fillTeamSelects(rows) {
-  const saved = JSON.parse(localStorage.getItem(TPKEY) || '[]');
+  const saved = readJSON(TPKEY, [], 'array');
   const names = rows.map((r) => r.name).sort((a, b) => a.localeCompare(b, 'da'));
   for (let i = 1; i <= 8; i++) {
     const sel = $('t' + i); if (!sel) continue;
@@ -319,24 +468,29 @@ function fillTeamSelects(rows) {
 }
 for (let i = 1; i <= 8; i++) {
   const sel = $('t' + i);
-  if (sel) sel.onchange = () => { localStorage.setItem(TPKEY, JSON.stringify([1, 2, 3, 4, 5, 6, 7, 8].map((j) => ($('t' + j) ? $('t' + j).value : '')))); syncCaptain(); };
+  if (sel) sel.onchange = () => { writeJSON(TPKEY, [1, 2, 3, 4, 5, 6, 7, 8].map((j) => ($('t' + j) ? $('t' + j).value : ''))); syncCaptain(); };
 }
 
-fetch('./data/form-snapshot.json').then((r) => r.json()).then((s) => {
+loadPrefs();
+fetch('./data/form-snapshot.json').then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then((s) => {
   SNAP = prepareSnap(s); // byKey + _R opslags-indekser (Engine.matchForm)
   $('meta').textContent = `form: ${s.riders.length} ryttere · ${s.races.join(' + ')} · as-of ${s.generatedAt}`;
   try { autoEvaluateLogs(); } catch (e) { console.warn('auto-eval fejl', e); } // etaperesultat + facit indbygget → evaluér loggede beslutninger ved load
   // Auto-indlæs nyeste uploadede holdet-snapshot (bundtet af buildWeb ved
   // deploy). Manuel paste overskriver bare feltet — samme JSON, to veje ind.
+  const noSnapMsg = () => showBox($('calcmsg'), 'Der er ikke noget holdet-snapshot på siden endnu. Hent det fra holdet.dk (browser-snippet), indsæt JSON i feltet i trin 1, og tryk <b>Beregn</b>.');
   if (s.holdetSnapshotFile) {
     fetch('./data/holdet-snapshot.json').then((r) => (r.ok ? r.text() : null)).then((txt) => {
+      let auto = false;
       if (txt && !$('snap').value.trim()) {
-        $('snap').value = txt;
+        $('snap').value = txt; auto = true;
         const m = s.holdetSnapshotFile.match(/after-stage-(\d+)/);
         $('meta').textContent += ` · holdet-snapshot AUTO-INDLÆST (efter E${m ? m[1] : '?'}) — vælg etape og Beregn; indsæt kun selv hvis du har et nyere`;
       }
-    }).catch(() => {});
-  }
+      if (!txt && !$('snap').value.trim()) noSnapMsg();
+      applyDefaultStage(s, auto);
+    }).catch(() => { noSnapMsg(); });
+  } else if ($('snap').value.trim()) compute(); else noSnapMsg();
   // route present -> stage picker that auto-fills profile + transfer horizon
   if (s.route && s.route.length) {
     const sp = $('stagepick'), ls = $('logstage');
@@ -351,6 +505,8 @@ fetch('./data/form-snapshot.json').then((r) => r.json()).then((s) => {
     });
     $('stagewrap').style.display = '';
     sp.onchange = () => {
+      savePrefs({ stage: { file: s.holdetSnapshotFile || null, no: sp.value } });
+      renderHidden();
       const idx = s.route.findIndex((st) => String(st.stageNo) === sp.value);
       if (idx < 0) return; // "manuel" valgt
       const prof = (o) => (s.route[idx + o] ? s.route[idx + o].profile : '');
@@ -358,23 +514,50 @@ fetch('./data/form-snapshot.json').then((r) => r.json()).then((s) => {
       updFinaleVis(); // programmatisk profil-skift affyrer ikke 'change'
       $('h1').value = prof(0); $('h2').value = prof(1); $('h3').value = prof(2);
       ls.value = `TdF 2026 E${sp.value}`; // loggen følger valgt etape automatisk
-      if ($('snap').value.trim()) compute(); else computeOutlook();
+      compute(); // tom snapshot-felt giver en tydelig boks i stedet for ingenting
     };
   }
-}).catch(() => { $('meta').textContent = 'form-snapshot mangler (kør build:web)'; });
+}).catch(() => {
+  $('meta').textContent = 'formdata mangler';
+  showBox($('calcmsg'), '<b>Formdata kunne ikke indlæses</b>, så der kan ikke beregnes. Genindlæs siden. Hjælper det ikke, skal siden bygges igen (<code>npm run build:web</code>).', '', [{ label: 'Genindlæs', fn: () => location.reload() }]);
+});
+
+// Forvælg næste etape ud fra det bundtede snapshot ("efter etape 18" → E19; findes den ikke → sidste etape).
+// Brugerens eget valg i dette besøg overskrives aldrig; er snapshottet uændret, genbruges seneste valg.
+function applyDefaultStage(s, auto) {
+  const sp = $('stagepick'), have = $('snap').value.trim();
+  if (!s.route || !s.route.length) { if (have) compute(); return; }
+  if (sp.value !== '') { if (have) compute(); return; }
+  let no = null;
+  if (auto) {
+    const prefs = readJSON(PREFKEY, {}, 'object');
+    const m = (s.holdetSnapshotFile || '').match(/after-stage-(\d+)/);
+    if (prefs.stage && prefs.stage.file === s.holdetSnapshotFile && s.route.some((st) => String(st.stageNo) === String(prefs.stage.no))) no = String(prefs.stage.no);
+    else if (m) { const next = +m[1] + 1; no = String(s.route.some((st) => st.stageNo === next) ? next : s.route[s.route.length - 1].stageNo); }
+  }
+  if (no != null) { sp.value = no; sp.onchange(); }
+  else if (have) compute();
+}
 
 // Trøjebærere (manuel fundamental-input, trin 1), persisteret lokalt. Motoren
 // læser dem ved hvert opslag via kontekstens jerseys()-callback.
 const JKEY = 'jerseyHolders';
-const getJerseys = () => JSON.parse(localStorage.getItem(JKEY) || '{}');
+const getJerseys = () => readJSON(JKEY, {}, 'object');
 
 function compute() {
-  if (!SNAP) { $('status').textContent = 'form-snapshot ikke indlæst'; return; }
-  let raw; try { raw = JSON.parse($('snap').value); } catch { $('status').textContent = 'ugyldig JSON'; return; }
+  const msg = $('calcmsg');
+  const clearOut = () => { $('tbl').querySelector('tbody').innerHTML = ''; $('capline').innerHTML = ''; $('exline').textContent = ''; window._field = null; CTX = null; computeOutlook(); };
+  if (!SNAP) { $('status').textContent = ''; showBox(msg, '<b>Formdata er ikke indlæst endnu.</b> Vent et øjeblik og tryk <b>Beregn</b> igen. Hjælper det ikke, så genindlæs siden.', '', [{ label: 'Genindlæs', fn: () => location.reload() }]); return; }
+  if (!$('snap').value.trim()) { $('status').textContent = ''; showBox(msg, '<b>Der er ingen holdet-data.</b> Indsæt snapshot-JSON fra holdet.dk i feltet i trin 1, og tryk <b>Beregn</b>.', '', [{ label: 'Gå til feltet', fn: () => $('snap').focus() }]); clearOut(); return; }
+  let raw; try { raw = JSON.parse($('snap').value); } catch { $('status').textContent = ''; showBox(msg, '<b>Teksten i snapshot-feltet er ikke gyldig JSON.</b> Hent snapshottet igen (hele svaret fra /players), og indsæt det i feltet.', '', [{ label: 'Gå til feltet', fn: () => $('snap').focus() }]); clearOut(); return; }
   const profile = $('profile').value;
   // Hele beregningen (match → styrke → finale-modifier → MC → expΔ/leverage/
   // GC/dag → kaptajn) sker i motoren; her er kun visning tilbage.
-  const board = computeBoard(SNAP, raw, { profile, finale: $('finale') ? $('finale').value : 'boulevard', excluded: getExcluded(), jerseys: getJerseys });
+  let board;
+  try { board = computeBoard(SNAP, raw, { profile, finale: $('finale') ? $('finale').value : 'boulevard', excluded: getExcluded(), jerseys: getJerseys }); }
+  catch (e) { $('status').textContent = ''; showBox(msg, '<b>Snapshottet kunne ikke læses.</b> Er det det rigtige svar fra holdet.dk (/players)? Hent det igen, og indsæt det.', '', [{ label: 'Gå til feltet', fn: () => $('snap').focus() }]); clearOut(); return; }
+  if (!board.rows || !board.rows.length) { $('status').textContent = ''; showBox(msg, '<b>Der er ingen ryttere i snapshottet.</b> Er det det rigtige svar fra holdet.dk (/players)? Hent det igen, og indsæt det.', '', [{ label: 'Gå til feltet', fn: () => $('snap').focus() }]); clearOut(); return; }
+  msg.innerHTML = '';
   const { rows, ttt, captain, varAlt, lowConf } = board;
   CTX = board.ctx; window._field = rows;
   const sortKey = $('sort').value;
@@ -391,25 +574,25 @@ function compute() {
     if (r.ex) tr.className = 'ex';
     const lev = r.lev === -Infinity ? '–' : kr(r.lev);
     tr.title = ttt
-      ? `HVORFOR (TTT, officielle regler): ${r.team || 'ukendt hold'} = hold ${r.teamRank} (tempo-motor) · holdplacering 1-5 betaler 200k/150k/100k/50k/25k til ALLE på holdet · P(holdet vinder) ${(r.pWin * 100).toFixed(0)}% · GC efter etapen: AFSLUTTEREN (bedste punch) krydser først, kun ~4 overlevere pr. hold tæller i toppen — forventet GC-plads ${r.predRank}${r.predRank <= 10 ? ` → +${kr(GC_DAILY[r.predRank - 1] + (r.predRank === 1 ? YELLOW : 0))} sammenlagt-vækst` : ''} → MC-expΔ ${kr(r.ev)} ± ${kr(r.sigma)} · ejer ${(r.own * 100).toFixed(0)}% → leverage ${lev}`
+      ? `HVORFOR (TTT, officielle regler): ${r.team || 'ukendt hold'} = hold ${r.teamRank} (tempo-motor) · holdplacering 1-5 betaler 200k/150k/100k/50k/25k til ALLE på holdet · P(holdet vinder) ${fmtPct(r.pWin, 0)} · GC efter etapen: AFSLUTTEREN (bedste punch) krydser først, kun ~4 overlevere pr. hold tæller i toppen — forventet GC-plads ${r.predRank}${r.predRank <= 10 ? ` → +${kr(GC_DAILY[r.predRank - 1] + (r.predRank === 1 ? YELLOW : 0))} sammenlagt-vækst` : ''} → MC-expΔ ${kr(r.ev)} ± ${kr(r.sigma)} · ejer ${fmtPct(r.own, 0)} → leverage ${lev}`
       : r.hasForm
-      ? `HVORFOR: form ${r.form.toFixed(2)} · profil-fit(${profile}) ${r.fitP.toFixed(2)} → model-plads ${r.predRank} → MC-expΔ ${kr(r.ev)} ± ${kr(r.sigma)} · P(sejr) ${(r.pWin * 100).toFixed(1)}% · DNF-risiko ${(r.pDnf * 100).toFixed(1)}%`
-        + (r.twp > 0.02 ? ` (heraf holdbonus ${kr(TEAM_KR * r.twp)} · P(hold vinder) ${(r.twp * 100).toFixed(0)}%)` : '')
+      ? `HVORFOR: form ${r.form.toFixed(2)} · profil-fit(${profile}) ${r.fitP.toFixed(2)} → model-plads ${r.predRank} → MC-expΔ ${kr(r.ev)} ± ${kr(r.sigma)} · P(sejr) ${fmtPct(r.pWin, 1)} · DNF-risiko ${fmtPct(r.pDnf, 1)}`
+        + (r.teamBonus >= 1000 ? ` (heraf holdbonus ${kr(r.teamBonus)} · P(hold vinder) ${fmtPct(r.twp, 0)})` : '')
         + (r.spec ? ` · PCS-type: klatrer ${r.spec.clm ?? '?'} / sprint ${r.spec.spr ?? '?'} / hills ${r.spec.hll ?? '?'}` : '')
         + (r.gcDay >= 1000 ? ` · GC-indkomst ~${kr(r.gcDay)}/dag (IKKE i expΔ — tie-breaker)` : '')
-        + ` · ejer ${(r.own * 100).toFixed(0)}% → leverage ${lev}`
+        + ` · ejer ${fmtPct(r.own, 0)} → leverage ${lev}`
       : 'Ingen 2026-form på denne rytter (ingen data) → strength 0.';
     tr.innerHTML = `<td>${i + 1}</td>`
       + `<td>${r.name}${r === captain ? ' 👑' : ''}${(!ttt && !r.hasForm) ? ' <span class="muted">(ingen form)</span>' : ''}</td>`
       + `<td>${r.team}</td>`
-      + `<td><span class="ownbar" style="--w:${Math.min(100, r.own * 100).toFixed(0)}%">${(r.own * 100).toFixed(0)}%</span></td>`
+      + `<td><span class="ownbar" style="--w:${Math.min(100, r.own * 100).toFixed(0)}%">${fmtPct(r.own, 0)}</span></td>`
       + `<td>${kr(r.price)}</td>`
       + `<td class="${r.ev >= 0 ? 'pos' : 'neg'}">${kr(r.ev)}</td>`
       + `<td class="muted">${kr(r.sigma)}</td>`
       + `<td>${kr(r.perMio)}</td>`
       + `<td class="muted">${r.gcDay >= 1000 ? kr(r.gcDay) : '–'}</td>`
       + `<td>${lev}</td>`
-      + `<td><button class="flagbtn" data-name="${r.name.replace(/"/g, '&quot;')}" title="${r.ex ? 'fjern nyhedsflag' : 'udeluk (styrt/sygdom/nyhed)'}">${r.ex ? '⛔' : '⚑'}</button></td>`;
+      + `<td><button class="flagbtn" data-name="${esc(r.name)}" aria-label="${r.ex ? 'Fjern udelukkelse af' : 'Udeluk'} ${esc(r.name)}" title="${r.ex ? 'fjern nyhedsflag' : 'udeluk (styrt/sygdom/nyhed)'}">${r.ex ? '⛔' : '⚑'}</button></td>`;
     tb.appendChild(tr);
   });
   tb.querySelectorAll('.flagbtn').forEach((btn) => {
@@ -420,9 +603,9 @@ function compute() {
   });
 
   $('capline').innerHTML = captain
-    ? `Anbefalet kaptajn: <b>${captain.name}</b> (expΔ ${kr(captain.ev)} kr ± ${kr(captain.sigma)} · ejer ${(captain.own * 100).toFixed(0)}%${ttt ? ` · P(holdet vinder TTT) ${(captain.pWin * 100).toFixed(0)}% · kaptajnbonus = vækst×1 → gul-tageren er dobbelt værd` : ` · heraf forventet holdbonus ${kr(TEAM_KR * captain.twp)} kr ved P(hold vinder)=${(captain.twp * 100).toFixed(0)}%`})`
+    ? `Anbefalet kaptajn: <b>${captain.name}</b> (samlet vækst inkl. GC/trøjer ${fmtKr(captain.evGrowth, { unit: true })} · expΔ ${fmtKr(captain.ev, { unit: true })} ± ${kr(captain.sigma)} · ejer ${fmtPct(captain.own, 0)}${ttt ? ` · P(holdet vinder TTT) ${fmtPct(captain.pWin, 0)} · kaptajnbonus = vækst×1 → gul-tageren er dobbelt værd` : ` · heraf forventet holdbonus (hold 1/2/3) ${fmtKr(captain.teamBonus, { unit: true })} · P(hold vinder)=${fmtPct(captain.twp, 0)}`})`
       + (lowConf ? ' <span class="neg" style="font-weight:700">⚠ LAV TILLID</span>' : '')
-      + (varAlt ? `<br><span class="muted">Varians-alternativ: <b>${varAlt.name}</b> (expΔ ${kr(varAlt.ev)} ± ${kr(varAlt.sigma)} · ejer ${(varAlt.own * 100).toFixed(0)}%) — mere upside/kontrærhed, hvis feltet ejer kaptajnen tungt.</span>` : '')
+      + (varAlt ? `<br><span class="muted">Varians-alternativ: <b>${varAlt.name}</b> (samlet vækst ${kr(varAlt.evGrowth)} ± ${kr(varAlt.sigma)} · ejer ${fmtPct(varAlt.own, 0)}) — mere upside/kontrærhed, hvis feltet ejer kaptajnen tungt.</span>` : '')
     : 'Ingen kvalificeret kaptajn (alle udelukket?)';
   $('breakwarn').innerHTML = profile === 'punch_steep'
     ? '<p class="warn" style="border-left-color:var(--green);background:#e9f5ec">ℹ PUNCH (MUR-finale, fx Montjuïc): kræver BÅDE punch og klatreevne — fit = 0,6·punch + 0,4·klatring. Rene sprintere (Merlier/Kooij-typen) sorteres fra, som de blev på TdF25\'s mur-etaper (nr. 27-179). Vindertypen: Pogačar/MvdP/Vingegaard.</p>'
@@ -435,7 +618,7 @@ function compute() {
   const exNames = rows.filter((r) => r.ex).map((r) => r.name);
   $('exline').textContent = exNames.length ? `⚑ udelukket på nyheder: ${exNames.join(', ')} (klik ⛔ for at fortryde)` : '';
   $('status').textContent = `${rows.length} aktive ryttere · profil ${profile}`
-    + (priceCap ? ` · prisloft ≤ ${(priceCap / 1e6).toLocaleString('da-DK')} mio: ${view.length} i bunden` : '')
+    + (priceCap ? ` · prisloft ≤ ${fmtKr(priceCap, { unit: true })}: ${view.length} i bunden` : '')
     + (exNames.length ? ` · ${exNames.length} udelukket` : '');
   window._decision = decisionRecord(board);
   // datalist for the transfer evaluator (field allerede sat ovenfor)
@@ -443,12 +626,14 @@ function compute() {
   [...rows].sort((a, b) => a.name.localeCompare(b.name, 'da')).forEach((r) => {
     const o = document.createElement('option'); o.value = r.name; dl.appendChild(o);
   });
-  fillTeamSelects(rows);
+  fillTeamSelects(board.selectable); // inkl. udgåede (valgbare/sælgbare, ikke kandidater)
   computeOutlook();
+  renderHidden();
 }
 $('go').onclick = compute;
-$('pricecap').onchange = () => { if ($('snap').value.trim()) compute(); };
-$('sort').onchange = () => { if ($('snap').value.trim()) compute(); };
+$('pricecap').onchange = () => { savePrefs(); if ($('snap').value.trim()) compute(); };
+$('sort').onchange = () => { savePrefs(); if ($('snap').value.trim()) compute(); };
+$('advbank').onchange = () => savePrefs();
 $('finale').onchange = () => { if ($('snap').value.trim()) compute(); };
 // Finale-feltet er KUN relevant på sprint-etaper — skjul det ellers (og nulstil
 // til boulevard, så en glemt "teknisk" ikke hænger ved til næste sprintdag).
@@ -457,7 +642,8 @@ function updFinaleVis() {
   $('finalewrap').style.display = isSprint ? '' : 'none';
   if (!isSprint) $('finale').value = 'boulevard';
 }
-$('profile').addEventListener('change', updFinaleVis);
+// manuelt profilskift regner om (ellers bruger tabel og turneringstjek gamle styrker)
+$('profile').addEventListener('change', () => { updFinaleVis(); if (SNAP && $('snap').value.trim()) compute(); });
 updFinaleVis();
 // trøje-inputs: indlæs gemte bærere; gem + regn om ved ændring
 for (const [id, key] of [['jGreen', 'green'], ['jPolka', 'polka'], ['jWhite', 'white']]) {
@@ -466,9 +652,41 @@ for (const [id, key] of [['jGreen', 'green'], ['jPolka', 'polka'], ['jWhite', 'w
   el.onchange = () => {
     const j = getJerseys(); const v = el.value.trim();
     if (v) j[key] = v; else delete j[key];
-    localStorage.setItem(JKEY, JSON.stringify(j));
+    writeJSON(JKEY, j); setStateMeta('jersey'); renderHidden();
     if ($('snap').value.trim()) compute();
   };
+}
+
+// ---- synlig skjult tilstand: ⚑-udelukkede og trøjebærere hænger ved mellem dage ----
+function renderHidden() {
+  const box = $('hiddenstate'); if (!box) return;
+  const ex = [...getExcluded()], j = getJerseys();
+  const jl = [['green', '💚 Point'], ['polka', '🔴 Bjerg'], ['white', '⚪ Ungdom']].filter(([k]) => j[k]);
+  if (!ex.length && !jl.length) { box.hidden = true; box.innerHTML = ''; return; }
+  const meta = readJSON(META, {}, 'object'), cur = curStageNo();
+  const stale = (m, what) => {
+    if (cur == null) return '';
+    if (m == null) return `<p class="stale">⚠ ${what} er sat tidligere (etape ukendt) — du har valgt E${cur}. Gælder det stadig?</p>`;
+    return m < cur ? `<p class="stale">⚠ ${what} er sat ved E${m} — du har valgt E${cur}. Gælder det stadig?</p>` : '';
+  };
+  let h = '';
+  if (ex.length) {
+    h += `<div class="hrow"><b>⚑ Udelukket fra beregningen:</b> ${ex.map((n) => `<span class="chip">${esc(n)}<button data-unflag="${esc(n)}" aria-label="Fjern udelukkelse af ${esc(n)}" title="fjern udelukkelse">✕</button></span>`).join('')}<button class="linkbtn" data-clear="ex">ryd alle</button></div>${stale(meta.ex, 'Udelukkelsen')}`;
+  }
+  if (jl.length) {
+    h += `<div class="hrow"><b>Trøjebærere:</b> ${jl.map(([k, l]) => `<span class="chip">${l} ${esc(j[k])}<button data-unjersey="${k}" aria-label="Fjern ${esc(l)}-bæreren ${esc(j[k])}" title="fjern">✕</button></span>`).join('')}<button class="linkbtn" data-clear="jersey">ryd alle</button></div>${stale(meta.jersey, 'Trøje-valget')}`;
+  }
+  box.hidden = false; box.innerHTML = h;
+  const again = () => { renderHidden(); if (SNAP && $('snap').value.trim()) compute(); };
+  box.querySelectorAll('[data-unflag]').forEach((b) => { b.onclick = () => { const s = getExcluded(); s.delete(b.dataset.unflag); saveExcluded(s); again(); }; });
+  box.querySelectorAll('[data-unjersey]').forEach((b) => { b.onclick = () => { const jj = getJerseys(); delete jj[b.dataset.unjersey]; writeJSON(JKEY, jj); setStateMeta('jersey'); $({ green: 'jGreen', polka: 'jPolka', white: 'jWhite' }[b.dataset.unjersey]).value = ''; again(); }; });
+  box.querySelectorAll('[data-clear]').forEach((b) => {
+    b.onclick = () => {
+      if (b.dataset.clear === 'ex') { try { localStorage.removeItem(EXKEY); } catch (e) {} }
+      else { try { localStorage.removeItem(JKEY); } catch (e) {} ['jGreen', 'jPolka', 'jWhite'].forEach((id) => { $(id).value = ''; }); }
+      again();
+    };
+  });
 }
 
 /** Outlook over the next up-to-3 route stages: profile + top-3 model picks per
@@ -482,10 +700,10 @@ function computeOutlook() {
   html += '<table><thead><tr><th>Etape</th><th>Profil</th><th style="text-align:left">Top-picks (model) — expΔ</th></tr></thead><tbody>';
   const haveField = !!window._field;
   if (haveField) CTX.evCache = new Map();
-  for (const st of upcoming) {
+  for (const [si, st] of upcoming.entries()) {
     let picks = '<span class="muted">indsæt snapshot for picks</span>';
     if (haveField) {
-      const ranked = window._field.filter((r) => !r.ex).map((r) => ({ r, ev: evOnProfile(CTX, r, st.profile) })).sort((a, b) => b.ev - a.ev).slice(0, 3);
+      const ranked = window._field.filter((r) => !r.ex).map((r) => ({ r, ev: evOnProfile(CTX, r, st.profile, si === 0 ? undefined : 'boulevard') })).sort((a, b) => b.ev - a.ev).slice(0, 3);
       picks = ranked.map((x, j) => `${j === 0 ? '👑 ' : ''}${x.r.name} <span class="muted">(${kr(x.ev)})</span>`).join(' · ');
     }
     const low = st.profile === 'break' || st.profile === 'itt' || st.profile === 'ttt';
@@ -500,7 +718,7 @@ function computeOutlook() {
     for (let H = 1; H <= upcoming.length; H++) {
       const legs = upcoming.slice(0, H);
       const ranked = window._field.filter((r) => !r.ex)
-        .map((r) => ({ r, ev: legs.reduce((s, st) => s + evOnProfile(CTX, r, st.profile), 0) }))
+        .map((r) => ({ r, ev: legs.reduce((s, st, si) => s + evOnProfile(CTX, r, st.profile, si === 0 ? undefined : 'boulevard'), 0) }))
         .sort((a, b) => b.ev - a.ev).slice(0, 3);
       const label = H === 1 ? `E${legs[0].stageNo}` : `E${legs[0].stageNo}–E${legs[legs.length - 1].stageNo}`;
       // GC-indkomsten vises info (·H dage), men rangordenen er ren Σ expΔ (kalibreret).
@@ -508,7 +726,7 @@ function computeOutlook() {
     }
     html += '</tbody></table>';
     // TOP-10 over HELE horisonten (dagens etape + de næste 2) — fuldt felt og
-    // bunden (≤ 4,5 mio): hvad har du at rykke med, både i toppen og på de
+    // bunden (≤ 4.500.000 kr): hvad har du at rykke med, både i toppen og på de
     // billige pladser, målt på samme 3-etapers Σ expΔ.
     const H = upcoming.length;
     const hLabel = H === 1 ? `E${upcoming[0].stageNo}` : `E${upcoming[0].stageNo}–E${upcoming[H - 1].stageNo}`;
@@ -521,18 +739,18 @@ function computeOutlook() {
       list.slice(0, 10).forEach((x, i) => {
         const gc = gcDayOf(CTX, x.r) * H;
         h += `<tr><td>${i + 1}</td><td style="text-align:left">${x.r.name}</td><td style="text-align:left">${(x.r.team || '').slice(0, 24)}</td>`
-          + `<td>${kr(x.r.price)}</td><td>${(x.r.own * 100).toFixed(0)}%</td>`
+          + `<td>${kr(x.r.price)}</td><td>${fmtPct(x.r.own, 0)}</td>`
           + `<td class="${x.ev >= 0 ? 'pos' : 'neg'}">${kr(x.ev)}</td><td class="muted">${gc >= 1000 ? kr(gc) : '–'}</td></tr>`;
       });
       return h + '</tbody></table>';
     };
     html += top10tbl(scored, `🏅 Top-10 over horisonten (${hLabel}) — fuldt felt`);
-    html += top10tbl(scored.filter((x) => x.r.price <= 4500000), `🧱 Top-10 over horisonten (${hLabel}) — bunden (≤ 4,5 mio)`);
+    html += top10tbl(scored.filter((x) => x.r.price <= 4500000), `🧱 Top-10 over horisonten (${hLabel}) — bunden (≤ 4.500.000 kr)`);
     html += '<p class="muted">Break-even for et skifte: Σ(expΔ køb − expΔ sælg) over horisonten skal overstige 1 % købsgebyr (+ 0,5 %/etape rente på frigjort kontant). Trin 3/4 regner det præcist pr. skifte — vinderen her er din transfer-kandidat FØR blokken.</p>';
   }
   if (haveField) CTX.evCache = null;
-  html += '<p class="muted">Samme rytter i toppen 2–3 dage i træk = køb ham FØR blokken (kør hold-rådgiveren). ⚠ = lav-tillids-profil. NB: udsyn + trin 3/4 bruger den officielle etapetabel deterministisk (niveauet er højere end kandidat-tabellens MC-forventning, men <em>rangordenen er den samme</em> — sammenligninger på tværs er konsistente).</p>';
-  out.innerHTML = html;
+  html += '<p class="muted">Samme rytter i toppen 2–3 dage i træk = køb ham FØR blokken (kør hold-rådgiveren). ⚠ = lav-tillids-profil. Udsyn, trin 3/4 og turneringstjekket bruger <em>samme</em> simulering som kandidat-tabellen (samme træk, ⚑ og finale) — samme rytter har samme expΔ overalt.</p>';
+  setHTML(out, html);
 }
 
 // ---- transfer evaluator (kernen: Engine.transferHorizons) ----
@@ -544,11 +762,11 @@ function describeRank(rank) {
   return `🟢 let — Y skal bare snitte ~plads ${r}`;
 }
 function evalTransfer() {
-  if (!window._field) { $('tstatus').textContent = 'kør "Beregn" først'; return; }
-  const find = (v) => window._field.find((r) => r.name.toLowerCase() === v.trim().toLowerCase());
-  const X = find($('sellX').value), Y = find($('buyY').value);
-  if (!X || !Y) { $('tstatus').textContent = 'vælg både sælg- og køb-rytter fra listen'; return; }
-  if (X === Y) { $('tstatus').textContent = 'X og Y er samme rytter'; return; }
+  if (!window._field) { needCompute('tout', 'tstatus'); return; }
+  const find = (v, pool = window._field) => pool.find((r) => r.name.toLowerCase() === v.trim().toLowerCase());
+  const X = find($('sellX').value, [...window._field, ...(CTX.out || [])]), Y = find($('buyY').value); // udgåede kan sælges, ikke købes
+  if (!X || !Y) { fail('tout', 'tstatus', `<b>Vælg to ryttere fra listen.</b> ${!X ? 'Rytteren du vil sælge' : 'Rytteren du vil købe'} er ikke fundet — begynd at skrive navnet, og vælg i forslagene.`); return; }
+  if (X === Y) { fail('tout', 'tstatus', '<b>Sælg og køb er samme rytter.</b> Vælg to forskellige ryttere.'); return; }
   const profiles = [$('h1').value, $('h2').value, $('h3').value].filter(Boolean);
   const { fee, freedCash, horizons } = transferHorizons(CTX, X, Y, profiles);
 
@@ -558,20 +776,20 @@ function evalTransfer() {
   const good = best.netGain > 0;
   let html = `<p class="capline" style="font-size:1.05rem;border-left-color:${good ? 'var(--green)' : 'var(--neg)'};background:${good ? '#e9f5ec' : '#fdecec'}">`
     + (good
-      ? `✅ <b>GOD HANDEL</b> — sælg ${X.name}, køb <b>${Y.name}</b>: du tjener ca. <b>+${kr(best.netGain)} kr</b> over ${best.H} etape${best.H > 1 ? 'r' : ''} (efter ${kr(fee)} kr gebyr). Sikkerhed: ${describeRank(best.requiredRank)}.`
-      : `✋ <b>BEHOLD ${X.name}</b> — skiftet taber ca. <b>${kr(best.netGain)} kr</b> over ${best.H} etape${best.H > 1 ? 'r' : ''}; spar gebyret.`)
+      ? `✅ <b>GOD HANDEL</b> — sælg ${X.name}, køb <b>${Y.name}</b>: du tjener ca. <b>${fmtKr(best.netGain, { sign: true, unit: true })}</b> over ${best.H} etape${best.H > 1 ? 'r' : ''} (efter ${fmtKr(fee, { unit: true })} gebyr). Sikkerhed: ${describeRank(best.requiredRank)}.`
+      : `✋ <b>BEHOLD ${X.name}</b> — skiftet taber ca. <b>${fmtKr(best.netGain, { unit: true })}</b> over ${best.H} etape${best.H > 1 ? 'r' : ''}; spar gebyret.`)
     + `${yFlag}</p>`;
-  html += `<p class="muted" style="margin:6px 0">Købsgebyr ${kr(fee)} kr · du frigør ${kr(freedCash)} kr kontant (giver 0,5 %/etape rente).</p>`;
+  html += `<p class="muted" style="margin:6px 0">Købsgebyr ${fmtKr(fee, { unit: true })} · du frigør ${fmtKr(freedCash, { unit: true })} kontant (giver 0,5 %/etape rente).</p>`;
   html += '<table><thead><tr><th style="text-align:left">Over…</th><th>Du tjener (kr)</th><th style="text-align:left">Sikkerhed</th><th title="samme tjeneste, men vægtet for kontrærhed (lav ejer% tæller ekstra)">m. leverage</th></tr></thead><tbody>';
   for (const h of horizons) {
     html += `<tr><td style="text-align:left">${h.H} etape${h.H > 1 ? 'r' : ''}${h.flagged ? ' <span class="muted">(usikker)</span>' : ''}</td>`
-      + `<td class="${h.netGain >= 0 ? 'pos' : 'neg'}"><b>${h.netGain >= 0 ? '+' : ''}${kr(h.netGain)}</b></td>`
+      + `<td class="${h.netGain >= 0 ? 'pos' : 'neg'}"><b>${fmtKr(h.netGain, { sign: true })}</b></td>`
       + `<td style="text-align:left">${describeRank(h.requiredRank)}</td>`
-      + `<td class="${h.leverageAdjusted >= 0 ? 'pos muted' : 'neg muted'}">${h.leverageAdjusted >= 0 ? '+' : ''}${kr(h.leverageAdjusted)}</td></tr>`;
+      + `<td class="${h.leverageAdjusted >= 0 ? 'pos muted' : 'neg muted'}">${fmtKr(h.leverageAdjusted, { sign: true })}</td></tr>`;
   }
   html += '</tbody></table>';
   html += '<p class="muted"><b>Du tjener</b> = kr over horisonten efter gebyr (grøn = skift, rød = behold). <b>Sikkerhed</b> = hvor godt Y mindst skal køre, før det er positivt. <b>m. leverage</b> vægter for kontrærhed. (usikker) = for langt frem til at stole på.</p>';
-  $('tout').innerHTML = html;
+  setHTML($('tout'), html);
   $('tstatus').textContent = `${profiles.length} etape(r): ${profiles.join(' → ')}`;
   window._lastTransfer = { sell: X.name, buy: Y.name, profiles, fee, freedCash, horizons: horizons.map((h) => ({ H: h.H, netGain: Math.round(h.netGain), leverageAdjusted: Math.round(h.leverageAdjusted), confidence: +h.confidence.toFixed(2), requiredRank: isFinite(h.requiredRank) ? +h.requiredRank.toFixed(1) : null })) };
 }
@@ -579,50 +797,52 @@ $('evalgo').onclick = evalTransfer;
 
 // ---- squad advisor (greedy single-swap, TRIN 5d) ----
 function advise() {
-  if (!window._field) { $('advstatus').textContent = 'kør "Beregn" først'; return; }
+  if (!window._field) { needCompute('advout', 'advstatus'); return; }
   const names = teamPicks();
-  if (names.length !== 8) { $('advstatus').textContent = `vælg 8 ryttere i dropdowns (valgt: ${names.length})`; return; }
-  if (new Set(names).size !== 8) { $('advstatus').textContent = 'samme rytter valgt to gange — ret dropdowns'; return; }
+  if (names.length !== 8) { fail('advout', 'advstatus', `<b>Du har valgt ${names.length} af 8 ryttere.</b> Vælg resten i rytter-listerne lige over knappen.`, [{ label: 'Gå til holdet', fn: () => $('t1').focus() }]); return; }
+  if (new Set(names).size !== 8) { fail('advout', 'advstatus', '<b>Samme rytter er valgt to gange.</b> Ret rytter-listerne, så alle 8 er forskellige.', [{ label: 'Gå til holdet', fn: () => $('t1').focus() }]); return; }
   const squad = []; const missing = [];
   for (const n of names) {
-    const r = window._field.find((x) => x.name.toLowerCase() === n.toLowerCase());
+    const r = [...window._field, ...(CTX.out || [])].find((x) => x.name.toLowerCase() === n.toLowerCase()); // udgåede kan sælges
     r ? squad.push(r) : missing.push(n);
   }
-  if (missing.length) { $('advstatus').textContent = 'ukendte navne: ' + missing.join(', '); return; }
+  if (missing.length) { fail('advout', 'advstatus', `<b>Disse ryttere findes ikke i det indlæste snapshot:</b> ${missing.map(esc).join(', ')}. Vælg dem igen i rytter-listerne.`, [{ label: 'Gå til holdet', fn: () => $('t1').focus() }]); return; }
   const bank = parseInt(($('advbank').value || '0').replace(/[^\d-]/g, ''), 10) || 0;
   const profiles = [$('h1').value, $('h2').value, $('h3').value].filter(Boolean);
   const { proposals, top, baseBonus } = adviseCore(CTX, squad, bank, profiles); // ⚑/budget/max-2-pr-hold-filtre + horisont-matematik
 
   let html = '';
-  if (!top.length || top[0].best.netGain <= 0) {
+  // kun skifter med positivt nettoudbytte vises; ingen → "Behold holdet"
+  const good = top.filter((p) => p.best.netGain > 0);
+  if (!good.length) {
     html += '<p class="capline" style="border-left-color:var(--green);background:#e9f5ec">✋ <b>BEHOLD HOLDET</b> — intet skifte slår 1 %-gebyret over horisonten. Det er en reel anbefaling (spar gebyret), ikke en fejl.</p>';
   } else {
-    const b = top[0];
+    const b = good[0];
     const horLabel = profiles.slice(0, b.best.H).join(' → ');
-    html += `<p class="capline" style="border-left-color:var(--green);background:#e9f5ec;font-size:1.05rem">✅ <b>BEDSTE SKIFTE</b>: sælg ${b.X.name}, køb <b>${b.Y.name}</b> → du tjener ca. <b>+${kr(b.best.netGain)} kr</b> over ${b.best.H} etape${b.best.H > 1 ? 'r' : ''} <span class="muted">(${horLabel})</span>. Sikkerhed: ${describeRank(b.best.requiredRank)}.</p>`;
+    html += `<p class="capline" style="border-left-color:var(--green);background:#e9f5ec;font-size:1.05rem">✅ <b>BEDSTE SKIFTE</b>: sælg ${b.X.name}, køb <b>${b.Y.name}</b> → du tjener ca. <b>${fmtKr(b.best.netGain, { sign: true, unit: true })}</b> over ${b.best.H} etape${b.best.H > 1 ? 'r' : ''} <span class="muted">(${horLabel})</span>. Sikkerhed: ${describeRank(b.best.requiredRank)}.</p>`;
     if (b.today < -5000 && b.best.H > 1) {
-      html += `<p class="capline" style="border-left-color:#e6a700;background:#fdf6e3">💡 <b>TIMING</b>: skiftet handler om de KOMMENDE etaper — på dagens etape (${profiles[0]}) forventes ${b.Y.name} at gøre det ca. <b>${kr(-b.today)} kr dårligere</b> end ${b.X.name}. Overvej at lave skiftet <b>i aften efter etapen</b>: så beholder du ${b.X.name}s point i dag, og gebyret er det samme.</p>`;
+      html += `<p class="capline" style="border-left-color:#e6a700;background:#fdf6e3">💡 <b>TIMING</b>: skiftet handler om de KOMMENDE etaper — på dagens etape (${profiles[0]}) forventes ${b.Y.name} at gøre det ca. <b>${fmtKr(-b.today, { unit: true })} dårligere</b> end ${b.X.name}. Overvej at lave skiftet <b>i aften efter etapen</b>: så beholder du ${b.X.name}s point i dag, og gebyret er det samme.</p>`;
     } else if (b.today > 5000) {
-      html += `<p class="muted">Skiftet betaler allerede fra dagens etape (+${kr(b.today)} kr i dag) — ingen grund til at vente.</p>`;
+      html += `<p class="muted">Skiftet betaler allerede fra dagens etape (${fmtKr(b.today, { sign: true, unit: true })} i dag) — ingen grund til at vente.</p>`;
     }
   }
-  if (top.length) {
+  if (good.length) {
     html += `<table><thead><tr><th>#</th><th style="text-align:left">Skift (sælg → køb)</th><th title="købsrytterens ejerandel — lav % = mere kontrær/differentierende">køb ejer%</th><th>Du tjener (kr)</th><th title="køb minus sælg ALENE på dagens etape (${profiles[0]}). Negativt = skiftet er til de kommende etaper — overvej at vente til i aften.">i dag (kr)</th><th style="text-align:left">Sikkerhed</th><th title="samme gevinst vægtet for kontrærhed (lav ejer% tæller ekstra)">m. leverage</th></tr></thead><tbody>`;
-    top.forEach((p, i) => {
+    good.forEach((p, i) => {
       const bonusHint = Math.abs(p.dBonus) >= 3000 ? ` <span class="${p.dBonus >= 0 ? 'pos' : 'neg'}" title="ændring i forventet etapebonus i banken (dagens profil, superlineær top-15) — tie-breaker, ikke i 'du tjener'">${p.dBonus >= 0 ? '↑' : '↓'}bonus ${kr(p.dBonus)}</span>` : '';
       html += `<tr><td>${i + 1}</td>`
         + `<td style="text-align:left">${p.X.name}${p.X.ex ? ' ⚑' : ''} → <b>${p.Y.name}</b>${bonusHint}</td>`
-        + `<td>${(p.Y.own * 100).toFixed(0)}%</td>`
-        + `<td class="${p.best.netGain >= 0 ? 'pos' : 'neg'}"><b>${p.best.netGain >= 0 ? '+' : ''}${kr(p.best.netGain)}</b></td>`
-        + `<td class="${p.today >= 0 ? 'pos muted' : 'neg muted'}">${p.today >= 0 ? '+' : ''}${kr(p.today)}</td>`
+        + `<td>${fmtPct(p.Y.own, 0)}</td>`
+        + `<td class="${p.best.netGain >= 0 ? 'pos' : 'neg'}"><b>${fmtKr(p.best.netGain, { sign: true })}</b></td>`
+        + `<td class="${p.today >= 0 ? 'pos muted' : 'neg muted'}">${fmtKr(p.today, { sign: true })}</td>`
         + `<td style="text-align:left">${describeRank(p.best.requiredRank)}</td>`
-        + `<td class="${p.best.leverageAdjusted >= 0 ? 'pos muted' : 'neg muted'}">${p.best.leverageAdjusted >= 0 ? '+' : ''}${kr(p.best.leverageAdjusted)}</td></tr>`;
+        + `<td class="${p.best.leverageAdjusted >= 0 ? 'pos muted' : 'neg muted'}">${fmtKr(p.best.leverageAdjusted, { sign: true })}</td></tr>`;
     });
     html += '</tbody></table><p class="muted"><b>Du tjener</b> = kr over hele horisonten efter gebyr. <b>i dag</b> = skiftets effekt alene på dagens etape — negativt betyder "gevinsten kommer senere; du kan vente til i aften". <b>Sikkerhed</b> = hvor godt køb-rytteren mindst skal køre for at skiftet betaler sig. <b>m. leverage</b> vægter for kontrærhed (lav ejer% = du rykker fra feltet, når det rammer). <b>↑bonus</b> = ekstra etapebonus i banken ved koncentration på dagens etapetype — tie-breaker.</p>';
   }
-  $('advout').innerHTML = html;
+  setHTML($('advout'), html);
   $('advstatus').textContent = `${proposals.length} lovlige skifter evalueret · horisont ${profiles.join(' → ')} · bank ${kr(bank)} · E[etapebonus i dag] ${kr(baseBonus)}`;
-  window._advice = top.slice(0, 3).map((p) => ({ sell: p.X.name, buy: p.Y.name, H: p.best.H, netGain: Math.round(p.best.netGain), leverageAdjusted: Math.round(p.best.leverageAdjusted), requiredRank: isFinite(p.best.requiredRank) ? +p.best.requiredRank.toFixed(1) : null }));
+  window._advice = good.slice(0, 3).map((p) => ({ sell: p.X.name, buy: p.Y.name, H: p.best.H, netGain: Math.round(p.best.netGain), leverageAdjusted: Math.round(p.best.leverageAdjusted), requiredRank: isFinite(p.best.requiredRank) ? +p.best.requiredRank.toFixed(1) : null }));
 }
 $('advgo').onclick = advise;
 
@@ -639,25 +859,25 @@ function renderTournament(res, capName) {
     $('mycaptain').value = chosen.name;
   }
   let html = `<p><b>Mit hold vs ${OPP_N} chalk-modstandere</b> (profil ${res.profile}, ${TSAMPLES} sims — kaptajn <b>${chosen.name}</b>):
-    E[percentil] <b>${(chosen.pct * 100).toFixed(0)}%</b> · P(dagens top 10%) <b class="pos">${(chosen.top10 * 100).toFixed(1)}%</b>
-    · P(bund 25%) <b class="${chosen.bot25 > 0.3 ? 'neg' : ''}">${(chosen.bot25 * 100).toFixed(1)}%</b>
+    E[percentil] <b>${fmtPct(chosen.pct, 0)}</b> · P(dagens top 10 %) <b class="pos">${fmtPct(chosen.top10, 1)}</b>
+    · P(bund 25 %) <b class="${chosen.bot25 > 0.3 ? 'neg' : ''}">${fmtPct(chosen.bot25, 1)}</b>
     · E[mit hold] ${kr(chosen.ev)} vs E[modstander] ${kr(res.oppEv)}</p>`;
-  html += '<table><thead><tr><th style="text-align:left">Kaptajn-valg (klik for at vælge)</th><th>E[percentil]</th><th>P(top 10%)</th><th>P(bund 25%)</th><th>E[total]</th></tr></thead><tbody>';
+  html += '<table><thead><tr><th style="text-align:left">Kaptajn-valg (klik for at vælge)</th><th>E[percentil]</th><th>P(top 10 %)</th><th>P(bund 25 %)</th><th>E[total]</th></tr></thead><tbody>';
   res.captains.forEach((x) => {
-    html += `<tr class="capRow${x.isChosen ? ' cap' : ''}" data-name="${x.name.replace(/"/g, '&quot;')}" style="cursor:pointer" title="klik for at gøre ${x.name} til din kaptajn"><td style="text-align:left">${x.name}${x.isChosen ? ' 👑' : ''}</td><td>${(x.pct * 100).toFixed(0)}%</td><td>${(x.top10 * 100).toFixed(1)}%</td><td>${(x.bot25 * 100).toFixed(1)}%</td><td>${kr(x.ev)}</td></tr>`;
+    html += `<tr class="capRow${x.isChosen ? ' cap' : ''}" data-name="${x.name.replace(/"/g, '&quot;')}" style="cursor:pointer" title="klik for at gøre ${x.name} til din kaptajn"><td style="text-align:left">${x.name}${x.isChosen ? ' 👑' : ''}</td><td>${fmtPct(x.pct, 0)}</td><td>${fmtPct(x.top10, 1)}</td><td>${fmtPct(x.bot25, 1)}</td><td>${kr(x.ev)}</td></tr>`;
   });
   html += '</tbody></table>';
-  html += '<p class="keyline">Klik en række for at vælge kaptajn. <b>P(top 10%) er dit våben</b> — den der bliver nr. 1 af 30.000 har mange TOP-dage, ikke bare gode gennemsnit.</p>'
+  html += '<p class="keyline">Klik en række for at vælge kaptajn. <b>P(top 10 %) er dit våben</b> — den der bliver nr. 1 af 30.000 har mange TOP-dage, ikke bare gode gennemsnit.</p>'
     + '<details class="howto"><summary>Sådan læser du turnerings-checket</summary><ul>'
     + '<li><b>E[percentil]</b> — hvor højt dit hold forventes at ende blandt dagens modstandere (73 % = bedre end 73 % af feltet).</li>'
-    + '<li><b>P(top 10%)</b> — chancen for en TOP-dag med dét kaptajnvalg. Jagt denne.</li>'
-    + '<li><b>P(bund 25%)</b> — risikoen for en bund-dag.</li>'
+    + '<li><b>P(top 10 %)</b> — chancen for en TOP-dag med dét kaptajnvalg. Jagt denne.</li>'
+    + '<li><b>P(bund 25 %)</b> — risikoen for en bund-dag.</li>'
     + '<li><b>E[total]</b> — holdets forventede vækst i kr.</li>'
     + '<li><b>Vælg spillestil:</b> høj top10 + høj bund25 = varians-satsning · lav bund25 + middel top10 = sikkert valg.</li>'
     + '<li>⚠ Skarpest for DAGENS etape — modstanderne er trukket efter dagens ejerskab og når selv at skifte senere.</li>'
     + '<li>⚠ Forenklinger: modstandere er ejerskabs-vægtede træk (ikke ægte hold m. budget), DNF er ikke med.</li>'
     + '</ul></details>';
-  $('tourout').innerHTML = html;
+  setHTML($('tourout'), html);
   $('tourout').querySelectorAll('tr.capRow').forEach((tr) => {
     tr.onclick = () => renderTournament(res, tr.dataset.name);
   });
@@ -665,14 +885,14 @@ function renderTournament(res, capName) {
   window._tournament = { profile: res.profile, captain: chosen.name, pct: +chosen.pct.toFixed(3), top10: +chosen.top10.toFixed(3), bot25: +chosen.bot25.toFixed(3), ev: Math.round(chosen.ev), oppEv: Math.round(res.oppEv) };
 }
 function tournamentCheck() {
-  if (!window._field) { $('tourstatus').textContent = 'kør "Beregn" først'; return; }
+  if (!window._field) { needCompute('tourout', 'tourstatus'); return; }
   const names = teamPicks();
-  if (names.length !== 8 || new Set(names).size !== 8) { $('tourstatus').textContent = 'vælg 8 forskellige ryttere i dropdowns først'; return; }
+  if (names.length !== 8 || new Set(names).size !== 8) { fail('tourout', 'tourstatus', `<b>Vælg 8 forskellige ryttere først</b> (du har ${new Set(names).size} forskellige). Brug rytter-listerne i trin 4.`, [{ label: 'Gå til holdet', fn: () => $('t1').focus() }]); return; }
   $('tourstatus').textContent = 'simulerer…';
   setTimeout(() => {
     const res = tournamentSim(CTX, $('profile').value, names, $('mycaptain').value);
-    if (!res) { $('tourstatus').textContent = 'kunne ikke matche holdet mod feltet'; return; }
-    if (res.error) { $('tourstatus').textContent = '⚠ ' + res.error; $('tourout').innerHTML = ''; return; }
+    if (!res) { fail('tourout', 'tourstatus', '<b>Holdet kunne ikke matches mod feltet.</b> Tryk Beregn igen, og vælg dine 8 ryttere på ny.'); return; }
+    if (res.error) { fail('tourout', 'tourstatus', '<b>Turnerings-checket kunne ikke køre:</b> ' + esc(res.error)); return; }
     window._tournamentRes = res; // cache til gratis gentegning ved kaptajnskifte
     renderTournament(res, $('mycaptain').value || res.captains[0].name);
   }, 30);
@@ -689,17 +909,17 @@ $('mycaptain').addEventListener('change', () => {
 
 // ---- local decision + outcome log (the leverage-measurement record) ----
 const LS = 'paperTrades';
-const getLogs = () => JSON.parse(localStorage.getItem(LS) || '[]');
-const setLogs = (l) => localStorage.setItem(LS, JSON.stringify(l));
+const getLogs = () => readJSON(LS, [], 'array');
+const setLogs = (l) => writeJSON(LS, l);
 function renderLogs() {
   const logs = getLogs(); const tb = $('logtbl').querySelector('tbody'); tb.innerHTML = '';
   logs.map((l, idx) => ({ l, idx })).reverse().forEach(({ l, idx }) => {
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td>${l.savedAt}</td><td>${l.stage || ''}</td><td>${l.profile}${l.lowConfidence ? ' ⚠' : ''}</td>`
-      + `<td>${l.modelCaptain || ''}</td><td style="text-align:left">${l.myTeam || ''}</td><td>${l.myCaptain || ''}</td>`
+    tr.innerHTML = `<td>${esc(l.savedAt || '')}</td><td>${esc(l.stage || '')}</td><td>${esc(l.profile || '')}${l.lowConfidence ? ' ⚠' : ''}</td>`
+      + `<td>${esc(l.modelCaptain || '')}</td><td style="text-align:left">${esc(l.myTeam || '')}</td><td>${esc(l.myCaptain || '')}</td>`
       + `<td>${(l.candidates || []).length}</td>`
-      + `<td><input data-i="${idx}" class="outcome" value="${(l.outcome || '').replace(/"/g, '&quot;')}" placeholder="fyld ud efter etapen" style="width:220px"/></td>`
-      + `<td><button class="dellog" data-i="${idx}" title="slet denne log-post permanent" style="color:var(--neg);border-color:var(--neg)">✕</button></td>`;
+      + `<td><input data-i="${idx}" class="outcome" aria-label="Faktisk udfald for ${esc(l.stage || l.savedAt)}" value="${esc(l.outcome || '')}" placeholder="fyld ud efter etapen" style="width:220px"/></td>`
+      + `<td><button class="dellog" data-i="${idx}" aria-label="Slet log-posten for ${esc(l.stage || l.savedAt)}" title="slet denne log-post permanent" style="color:var(--neg);border-color:var(--neg)">✕</button></td>`;
     tb.appendChild(tr);
   });
   tb.querySelectorAll('input.outcome').forEach((inp) => { inp.onchange = () => { const L = getLogs(); L[+inp.dataset.i].outcome = inp.value; setLogs(L); }; });
@@ -713,7 +933,9 @@ function renderLogs() {
   });
 }
 $('savelog').onclick = () => {
-  if (!window._decision) { alert('Kør "Beregn" først — så gemmes ejerandele pr. kandidat med beslutningen.'); return; }
+  $('logstatus').textContent = '';
+  if (CORRUPT[LS]) { showBox($('logmsg'), '<b>Loggen kan ikke gemmes</b>, fordi de gemte data er ødelagt — se den røde boks øverst på siden.'); return; }
+  if (!window._decision) { showBox($('logmsg'), '<b>Tryk Beregn i trin 1 først</b> — så kan beslutningen gemmes sammen med ejerandelene.', '', [{ label: 'Beregn nu', fn: compute }]); return; }
   const logs = getLogs();
   logs.push({
     savedAt: new Date().toISOString().slice(0, 10), stage: $('logstage').value,
@@ -725,23 +947,89 @@ $('savelog').onclick = () => {
     tournament: window._tournament || null,
     myTeam: teamPicks().join(', '), myCaptain: $('mycaptain').value, outcome: '',
   });
-  setLogs(logs);
+  if (!setLogs(logs)) { showBox($('logmsg'), '<b>Beslutningen blev ikke gemt</b> — browseren afviste at skrive. Se boksen øverst på siden.'); return; }
+  $('logmsg').innerHTML = '';
   $('logstatus').textContent = `gemt · ${logs.length} poster · ${window._decision.candidates.length} kandidater m. ejerandel`;
-  renderLogs();
+  renderLogs(); updateExportInfo();
 };
-$('exportlog').onclick = () => {
-  navigator.clipboard?.writeText(JSON.stringify(getLogs(), null, 2));
-  alert('Hele loggen (inkl. ejerandele pr. beslutning) kopieret: ' + getLogs().length + ' poster.');
+// ---- eksport / import af loggen ----
+const LEXKEY = 'lastExport';
+function updateExportInfo() {
+  const info = $('exportinfo'); if (!info) return;
+  const logs = getLogs(), le = readJSON(LEXKEY, null, 'object'), last = le && le.date;
+  const fresh = logs.filter((l) => !last || (l.savedAt || '') > last);
+  let h = `sidst eksporteret: <b>${last ? esc(last) : 'aldrig'}</b>${fresh.length ? ` · ${fresh.length} ny${fresh.length > 1 ? 'e' : ''} post${fresh.length > 1 ? 'er' : ''} siden` : ''}`;
+  const oldest = fresh.map((l) => l.savedAt).filter(Boolean).sort()[0];
+  const days = oldest ? Math.floor((Date.parse(todayStr()) - Date.parse(oldest)) / 864e5) : 0;
+  if (fresh.length && days >= 3) h += `<div class="warn note" style="margin-top:6px"><p>⚠ Der er gået ${days} dage med nye logposter uden eksport. Download loggen nu, så ryddet cache ikke tager den.</p><div class="acts"><button id="exportnow">Download nu</button></div></div>`;
+  info.innerHTML = h;
+  const b = $('exportnow'); if (b) b.onclick = downloadLog;
+}
+function downloadLog() {
+  const box = $('logmsg');
+  if (CORRUPT[LS]) { showBox(box, '<b>Loggen kan ikke downloades</b>, fordi de gemte data er ødelagt — brug «Download de ødelagte data» i den røde boks øverst.'); return; }
+  const logs = getLogs();
+  if (!logs.length) { showBox(box, '<b>Loggen er tom</b> — gem mindst én beslutning, før du downloader.'); return; }
+  try {
+    const name = `tourspillet-log-${todayStr()}.json`;
+    downloadBlob(JSON.stringify(logs, null, 2), name, 'application/json');
+    writeJSON(LEXKEY, { date: todayStr() });
+    showBox(box, `Log downloadet som <b>${esc(name)}</b> (${logs.length} poster). Tjek din Downloads-mappe.`, 'ok');
+    updateExportInfo();
+  } catch (e) { showBox(box, '<b>Download mislykkedes:</b> ' + esc(e.message) + '. Prøv «Kopiér» i stedet.'); }
+}
+$('exportlog').onclick = downloadLog;
+$('copylog').onclick = () => {
+  const box = $('logmsg');
+  if (CORRUPT[LS]) { showBox(box, '<b>Loggen kan ikke kopieres</b>, fordi de gemte data er ødelagt.'); return; }
+  const logs = getLogs();
+  if (!navigator.clipboard || !navigator.clipboard.writeText) { showBox(box, '<b>Kopiering er ikke muligt i denne browser.</b> Brug «Download log» i stedet.'); return; }
+  navigator.clipboard.writeText(JSON.stringify(logs, null, 2)).then(
+    () => showBox(box, `Loggen er kopieret til udklipsholderen (${logs.length} poster).`, 'ok'),
+    () => showBox(box, '<b>Kopiering blev afvist af browseren.</b> Brug «Download log» i stedet.'));
+};
+const logKey = (l) => {
+  let h = 5381; const c = JSON.stringify(l.candidates || []);
+  for (let i = 0; i < c.length; i++) h = ((h * 33) ^ c.charCodeAt(i)) >>> 0;
+  return [l.savedAt, l.stage, l.profile, l.modelCaptain, l.myTeam, l.myCaptain, (l.candidates || []).length, h].join('|');
+};
+$('importlog').onclick = () => { $('importfile').value = ''; $('importfile').click(); };
+$('importfile').onchange = async () => {
+  const box = $('logmsg'), f = $('importfile').files[0]; if (!f) return;
+  let data;
+  try { data = JSON.parse(await f.text()); }
+  catch (e) { showBox(box, `<b>${esc(f.name)} kunne ikke læses som JSON.</b> Vælg en fil, du har downloadet med «Download log».`); return; }
+  const arr = Array.isArray(data) ? data : (data && Array.isArray(data.logs) ? data.logs : null);
+  if (!arr || !arr.length || arr.some((l) => !l || typeof l !== 'object' || Array.isArray(l))) { showBox(box, `<b>${esc(f.name)} ligner ikke en log.</b> Den skal være en liste af beslutninger, som «Download log» laver.`); return; }
+  if (CORRUPT[LS]) { showBox(box, '<b>Din nuværende log er ødelagt</b>, så der kan ikke flettes ind i den. Nulstil den i den røde boks øverst, og importér derefter igen.'); return; }
+  const cur = getLogs(), map = new Map(cur.map((l, i) => [logKey(l), i]));
+  const added = [], conflicts = [];
+  let same = 0;
+  for (const l of arr) {
+    const k = logKey(l);
+    if (!map.has(k)) { map.set(k, cur.length + added.length); added.push(l); }
+    else if (map.get(k) < cur.length) { JSON.stringify(cur[map.get(k)]) === JSON.stringify(l) ? same++ : conflicts.push({ i: map.get(k), l }); }
+    else same++;
+  }
+  let overwrite = false;
+  if (conflicts.length) overwrite = confirm(`${added.length} nye poster tilføjes. ${conflicts.length} poster findes allerede, men med andre værdier (fx udfald).\n\nOK = overskriv disse med filens version.\nAnnullér = behold dine nuværende (de nye tilføjes stadig).`);
+  const merged = cur.slice();
+  if (overwrite) conflicts.forEach((c) => { merged[c.i] = c.l; });
+  merged.push(...added);
+  merged.sort((a, b) => (a.savedAt || '').localeCompare(b.savedAt || ''));
+  if (!setLogs(merged)) { showBox(box, '<b>Importen blev ikke gemt</b> — browseren afviste at skrive. Se boksen øverst.'); return; }
+  renderLogs(); updateExportInfo();
+  showBox(box, `Import færdig: <b>${added.length}</b> nye poster, ${same} var allerede i loggen${conflicts.length ? `, ${conflicts.length} ændrede ${overwrite ? 'overskrevet' : 'beholdt som før'}` : ''}. Loggen har nu ${merged.length} poster.`, 'ok');
 };
 
 // ---- post-etape auto-evaluering (lukker løkken: forudsagt vs faktisk) ------
 // (kernerne stageEvalCore/facitCore/fuzzyKey/spearman ligger i Engine — her kun UI.)
 function evalStage() {
   const logs = getLogs();
-  if (!logs.length) { $('evalstatus').textContent = 'ingen loggede beslutninger endnu'; return; }
-  let raw; try { raw = JSON.parse($('stageresult').value); } catch { $('evalstatus').textContent = 'ugyldig JSON'; return; }
+  if (!logs.length) { fail('evalout', 'evalstatus', '<b>Der er ingen gemte beslutninger at evaluere.</b> Tryk «Gem beslutning» ovenfor, før du evaluerer.'); return; }
+  let raw; try { raw = JSON.parse($('stageresult').value); } catch { fail('evalout', 'evalstatus', '<b>Etaperesultatet er ikke gyldig JSON.</b> Indsæt hele outputtet fra pcs-results-snippet i feltet ovenfor.', [{ label: 'Gå til feltet', fn: () => $('stageresult').focus() }]); return; }
   const res = Array.isArray(raw) ? raw : (raw.results || []);
-  if (!res.length) { $('evalstatus').textContent = 'ingen results[] i det indsatte'; return; }
+  if (!res.length) { fail('evalout', 'evalstatus', '<b>Der er ingen resultater i det indsatte.</b> JSON\'en skal indeholde en liste «results» med ryttere.', [{ label: 'Gå til feltet', fn: () => $('stageresult').focus() }]); return; }
   const actual = new Map(); const outNames = new Set();
   for (const x of res) {
     const k = nameKey(x.riderName || (x.riderSlug || '').replace(/-/g, ' '));
@@ -753,14 +1041,14 @@ function evalStage() {
   if (sel) for (let i = logs.length - 1; i >= 0; i--) if (logs[i].stage === sel) { idx = i; break; }
   const L = logs[idx];
   const r = stageEvalCore(L, actual, outNames);
-  if (!r) { $('evalstatus').textContent = 'for få navne-match mod loggen — forkert etape/JSON?'; return; }
+  if (!r) { fail('evalout', 'evalstatus', '<b>For få ryttere passer med loggen.</b> Er det resultatet for den etape, du har valgt i «Etape» ovenfor?'); return; }
   L.outcome = r.summary;
   setLogs(logs); renderLogs();
   $('evalstatus').textContent = `evalueret mod "${L.stage || 'seneste post'}" (${r.fin.length} match)`;
-  $('evalout').innerHTML = `<p><b>Etape-evaluering:</b> ${r.summary}</p>`
+  setHTML($('evalout'), `<p><b>Etape-evaluering:</b> ${r.summary}</p>`
     + '<table><thead><tr><th style="text-align:left">Rytter</th><th>faktisk</th></tr></thead><tbody>'
     + r.withActual.slice(0, 15).map((c2) => `<tr><td style="text-align:left">${c2.name}${c2.wentOut ? ' ⛔' : ''}</td><td>${c2.actualRank ?? '–'}</td></tr>`).join('')
-    + '</tbody></table><p class="muted">ρ nær 1 = modellen ramte rangordenen; ρ nær 0 = støj (forventeligt på break-dage). Gemt på log-posten.</p>';
+    + '</tbody></table><p class="muted">ρ nær 1 = modellen ramte rangordenen; ρ nær 0 = støj (forventeligt på break-dage). Gemt på log-posten.</p>');
 }
 $('evalstage').onclick = evalStage;
 
@@ -783,8 +1071,8 @@ function autoEvaluateLogs() {
       if (r) { if (!L.outcome) L.outcome = r.summary; nStage++; dirty.add(L); }
     }
     if (!L.realized && PH[N]) {
-      let beforeMap = null; for (let M = N - 1; M >= 0; M--) if (PH[M]) { beforeMap = PH[M]; break; }
-      if (beforeMap) { facitCore(L, new Map(Object.entries(PH[N])), beforeMap, true, window._field); nFacit++; dirty.add(L); }
+      const fw = facitWindow(SNAP, N); // markerer flere-etapers facit (fx E8 = E7+E8)
+      if (fw) { facitCore(L, new Map(Object.entries(PH[N])), fw.before, true, window._field, fw); nFacit++; dirty.add(L); }
     }
   }
   if (dirty.size) { setLogs(logs); renderLogs(); }
@@ -795,7 +1083,8 @@ function autoEvaluateLogs() {
 }
 function evalValue() {
   const logs = getLogs();
-  if (!logs.length) { $('valuestatus').textContent = 'ingen loggede beslutninger endnu'; return; }
+  if (!logs.length) { fail('valueout', 'valuestatus', '<b>Der er ingen gemte beslutninger at måle facit på.</b> Tryk «Gem beslutning» ovenfor først.'); return; }
+  if (!SNAP) { fail('valueout', 'valuestatus', '<b>Formdata er ikke indlæst.</b> Genindlæs siden.', [{ label: 'Genindlæs', fn: () => location.reload() }]); return; }
   // Etape-nummer fra valget (eller nyeste log) — nøglen til prishistorikken.
   const selStage = $('logstage').value || (logs[logs.length - 1].stage || '');
   const N = /E(\d+)/.test(selStage) ? +selStage.match(/E(\d+)/)[1] : null;
@@ -805,9 +1094,9 @@ function evalValue() {
   let afterByKey = null, afterSrc = '';
   const pasted = $('valuesnap').value.trim();
   if (pasted) {
-    let raw; try { raw = JSON.parse(pasted); } catch { $('valuestatus').textContent = 'ugyldig JSON'; return; }
+    let raw; try { raw = JSON.parse(pasted); } catch { fail('valueout', 'valuestatus', '<b>Det indsatte er ikke gyldig JSON.</b> Indsæt hele svaret fra holdet.dk /players, hentet efter etapen.', [{ label: 'Gå til feltet', fn: () => $('valuesnap').focus() }]); return; }
     const items = raw.items || (Array.isArray(raw) ? raw : []);
-    if (!items.length) { $('valuestatus').textContent = 'ingen items[] i snapshottet'; return; }
+    if (!items.length) { fail('valueout', 'valuestatus', '<b>Der er ingen ryttere i det indsatte snapshot.</b> Er det svaret fra /players?', [{ label: 'Gå til feltet', fn: () => $('valuesnap').focus() }]); return; }
     const persons = raw._embedded?.persons || {};
     afterByKey = new Map();
     for (const it of items) {
@@ -821,9 +1110,9 @@ function evalValue() {
     afterByKey = new Map(Object.entries(PH[N]));
     afterSrc = `indbygget after-stage-${N}`;
   } else {
-    $('valuestatus').textContent = `indsæt efter-snapshottet for ${selStage || 'etapen'} (eller upload det til GitHub og vent på deploy — så ligger det indbygget)`; return;
+    fail('valueout', 'valuestatus', `<b>Efter-snapshottet mangler for ${esc(selStage || 'etapen')}.</b> Indsæt det i feltet ovenfor (eller upload det og vent på deploy — så ligger det indbygget).`, [{ label: 'Gå til feltet', fn: () => $('valuesnap').focus() }]); return;
   }
-  if (afterByKey.size < 30) { $('valuestatus').textContent = `kun ${afterByKey.size} priser tydet — mangler _embedded.persons i snapshottet?`; return; }
+  if (afterByKey.size < 30) { fail('valueout', 'valuestatus', `<b>Kun ${afterByKey.size} priser kunne læses</b> — mangler snapshottet rytternes navne (_embedded.persons)? Hent det igen.`, [{ label: 'Gå til feltet', fn: () => $('valuesnap').focus() }]); return; }
   // FØR-priser: indbygget historik (nærmeste snapshot FØR etape N) — gør
   // facittet SKUDSIKKERT: det er ligegyldigt hvornår loggen blev gemt.
   let beforeMap = null, beforeSrc = '', spanNote = '';
@@ -856,21 +1145,23 @@ function evalValue() {
   const L = logs[idx];
   if (!beforeSrc) beforeSrc = 'loggens gemte priser';
   const logMatches = !selStage || L.stage === selStage;
-  const fc = facitCore(L, afterByKey, beforeMap, !staleLog && logMatches, window._field);
+  const fc = facitCore(L, afterByKey, beforeMap, !staleLog && logMatches, window._field, beforeMap ? facitWindow(SNAP, N) : null);
   const { summary, teamRows } = fc;
   if (!staleLog && logMatches) { setLogs(logs); renderLogs(); }
   $('valuestatus').textContent = `facit for "${selStage || L.stage || 'seneste'}" · før: ${beforeSrc} · efter: ${afterSrc}${spanNote}${staleLog ? ' · ⚠ Δ=0-advarsel' : ''}${logMatches ? '' : ' · vist men IKKE gemt (ingen log-post for etapen)'}`;
-  $('valueout').innerHTML = (staleLog
+  setHTML($('valueout'), (staleLog
       ? '<p class="warn">⚠ <b>Facit er ikke meningsfyldt (alt ≈ 0):</b> log-postens gemte priser er identiske med efter-snapshottets — beslutningen er gemt EFTER etapen (eller mod samme snapshot). Værktøjet kan ikke genskabe morgenpriserne. Rutine: klik <b>Gem beslutning</b> om MORGENEN før etapen, og kør facit om aftenen mod det nye snapshot. (Det ægte facit kan stadig regnes fra GitHub-fixtures: after-N−1 → after-N.)</p>'
       : '')
     + `<p><b>Facit (realiseret holdet-værdi):</b> ${summary}</p>`
     + '<table><thead><tr><th style="text-align:left">Mit hold</th><th>realiseret Δ (kr)</th></tr></thead><tbody>'
-    + teamRows.map((r) => `<tr class="${r.isCap ? 'cap' : ''}"><td style="text-align:left">${r.nm}${r.isCap ? ' 👑' : ''}</td><td class="${r.d >= 0 ? 'pos' : 'neg'}">${kr(r.d)}${r.isCap ? ` <span class="muted">(×2 = ${kr(r.d * 2)})</span>` : ''}</td></tr>`).join('')
+    + teamRows.map((r) => `<tr class="${r.isCap ? 'cap' : ''}"><td style="text-align:left">${r.nm}${r.isCap ? ' 👑' : ''}</td>${r.known === false || r.d == null ? '<td class="muted">ukendt (pris mangler)</td>' : `<td class="${r.d >= 0 ? 'pos' : 'neg'}">${kr(r.d)}${r.isCap ? ` <span class="muted">(×2 = ${kr(r.d * 2)})</span>` : ''}</td>`}</tr>`).join('')
     + '</tbody></table>'
-    + `<p class="muted">Δ = pris efter etapen − pris før etapen (før-kilde: ${beforeSrc}${spanNote}). Med indbygget prishistorik er det <b>ligegyldigt hvornår</b> du gemmer loggen eller kører facit — morgen og aften giver samme svar. "Slog feltet" = dit holds gns. rytter-vækst minus den ejerskabs-vægtede felt-gevinst (hvad chalk-manageren fik). Positivt over tid = din kontrærhed betaler sig. Gemt på log-posten.</p>`;
+    + `<p class="muted">Δ = pris efter etapen − pris før etapen (før-kilde: ${beforeSrc}${spanNote}). Med indbygget prishistorik er det <b>ligegyldigt hvornår</b> du gemmer loggen eller kører facit — morgen og aften giver samme svar. "Slog feltet" = dit holds gns. rytter-vækst minus den ejerskabs-vægtede felt-gevinst (hvad chalk-manageren fik). Positivt over tid = din kontrærhed betaler sig. Gemt på log-posten.</p>`);
 }
 $('evalvalue').onclick = evalValue;
 renderLogs();
+updateExportInfo();
+renderHidden();
 </script>
 </body>
 </html>

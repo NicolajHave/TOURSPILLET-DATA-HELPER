@@ -8,6 +8,9 @@
 //
 // Re-runs automatically on every Vercel deploy (vercel.json buildCommand), so as
 // you upload new stage results to fixtures/pcs/ the live form refreshes.
+// Kører FØRST valideringen (scripts/validateFixtures.ts) og stopper med exit 1
+// ved FEJL, så en dårlig upload ikke udrulles. Ryttere kobles via
+// koblingstabellen fixtures/rider-map/ (personId) før navne-fuzzy.
 // Bundler også motoren (src/engine → <out>/engine.js, global `Engine`).
 //
 //   npm run build:web                         → public/data/*.json + public/engine.js
@@ -26,12 +29,15 @@ import { readFileSync, readdirSync, writeFileSync, mkdirSync, mkdtempSync, copyF
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { buildSync } from 'esbuild';
-import { form, profileFit, type Result } from '../src/lib/form';
 import { classifyStage, type StageProfile } from '../src/lib/stageProfile';
-import { loadRace } from '../src/lib/raceData';
-import { nameKey, mean } from '../src/lib/valueFormula';
+import { mean } from '../src/lib/valueFormula';
+import { nameKey } from '../src/engine/names';
 import { coeffsFromArtifact } from '../src/lib/forecaster';
 import { EV_BETA, WIN_PROB_GAMMA, WIN_PROB_GAMMA_BY_PROFILE, DNF_RATE_BY_PROFILE } from '../src/lib/evModel';
+import { validateFixtures, formatReport } from './validateFixtures';
+import { loadRiderMap, canonicalKey } from './lib/riderMap';
+import { buildFormHistory } from './lib/formHistory';
+import { selectActualGc } from './lib/gcGate';
 
 const f = (rel: string) => fileURLToPath(new URL(`../${rel}`, import.meta.url));
 
@@ -69,113 +75,43 @@ if (AS_OF != null) {
   PCS = mPcs; HOLDET = mHoldet;
   console.log(`as-of E${AS_OF}: ${masked} TdF-etapefiler (≥ E${AS_OF}) tømt for results/gc, ${dropped} holdet-snapshots (after-stage ≥ ${AS_OF}) udeladt → ${OUT_ROOT}`);
 }
-const PROFILES: StageProfile[] = ['sprint', 'punch', 'break', 'mountain', 'itt', 'ttt'];
-
-// discover 2026 races that have a stages file
-const races = readdirSync(PCS)
-  .map((x) => x.match(/^(.+)-2026-stages\.json$/))
-  .filter(Boolean)
-  .map((m) => m![1]);
-
-const stages = races.flatMap((slug) => loadRace(PCS, slug, slug, 2026, true));
-stages.sort((a, b) => a.date.localeCompare(b.date) || a.stageNo - b.stageNo);
-
-// EXACT-profile index from every stages-file we have: raceSlug-year-stageNo -> profile.
-const profileIndex = new Map<string, StageProfile>();
-for (const file of readdirSync(PCS)) {
-  const m = file.match(/^(.+)-(\d{4})-stages\.json$/);
-  if (!m) continue;
-  const rt = JSON.parse(readFileSync(join(PCS, file), 'utf8'));
-  for (const s of rt.stages ?? []) {
-    if (s.stageNo == null) continue;
-    profileIndex.set(`${rt.race?.slug ?? m[1]}-${m[2]}-${s.stageNo}`, classifyStage({
-      distanceKm: s.distanceKm ?? 0, verticalM: s.verticalM ?? 0, profileScore: s.profileScore ?? undefined,
-      parcoursType: s.parcoursType ?? undefined, summitFinish: s.summitFinish ?? undefined, discipline: s.discipline ?? 'road',
-    }));
+// VALIDERING FØRST (scripts/validateFixtures.ts): en dårlig upload (tom fil,
+// forkert tabel, hul i etaperækken, dublet-rytter) skal STOPPE builden, så
+// Vercel ikke stiltiende udruller den — den forrige udrulning bliver stående.
+// As-of: valideringen ser kun den maskerede arbejdskopi (no-lookahead).
+{
+  const rep = validateFixtures({ root: f(''), pcsDir: PCS, holdetDir: HOLDET, asOf: AS_OF });
+  const txt = formatReport(rep);
+  if (rep.errors) {
+    console.error(`\nVALIDERING FEJLEDE — build stoppet (${rep.errors} FEJL). Ret fejlene og upload igen:${txt}`);
+    if (maskDir) rmSync(maskDir, { recursive: true, force: true });
+    process.exit(1);
   }
+  console.log(`validering: ✓ ingen fejl · ${rep.warnings} advarsler · ${rep.known} kendte huller (npm run validate for detaljer).`);
+  for (const i of rep.issues.filter((x) => x.level === 'ADVARSEL')) console.log(`  ⚠ ${i.msg}`);
 }
 
-// PCS serves some races under a different canonical slug on rider pages than on
-// the race overview. Map rider-row slug -> our stages-file slug for exact lookup.
-const SLUG_ALIAS: Record<string, string> = { 'tour-auvergne-rhone-alpes': 'dauphine' };
+// KOBLINGSTABELLEN (fixtures/rider-map): personId ↔ holdet-navn ↔ PCS-slug ↔
+// sæsonfil. Ren identitet (ingen udfald) → samme tabel i as-of-byggene.
+const riderMap = loadRiderMap(f(''), 'tour-de-france', 2026);
+if (!riderMap) console.log('rider-map: ADVARSEL fixtures/rider-map/tour-de-france-2026.json mangler — ryttere kobles kun på navn (kør npm run ridermap).');
 
-const history = new Map<string, Result[]>();
-const rawNameByKey = new Map<string, string>();
-
-// PRIMARY history source: rider season files (whole-season, per rider). Profile
-// per row = exact stages-file lookup, else vert/km/profileScore fallback. Drop
-// classification rows (standings, would double-count the stage finishes).
-const riderFiles = readdirSync(f('fixtures/riders')).filter((x) => /^rider-.*\.json$/.test(x));
-const cov = { exact: 0, fallback: 0, dropped: 0 };
-// PCS-SPECIALTIES pr. rytter (pcs-rider v3): ryttertype-prior til renheds-
-// dæmpningen (klatrer- vs sprint-point er et langt renere signal end vores
-// rank-baserede fits). Kun til stede for re-scrapede ryttere.
-const specByKey = new Map<string, Record<string, number | null>>();
-for (const file of riderFiles) {
-  const j = JSON.parse(readFileSync(f(`fixtures/riders/${file}`), 'utf8'));
-  const key = nameKey(j.rider.name);
-  rawNameByKey.set(key, j.rider.name);
-  if (!history.has(key)) history.set(key, []);
-  if (j.rider.specialties) {
-    const s = j.rider.specialties;
-    specByKey.set(key, { spr: s.sprint ?? null, clm: s.climber ?? null, hll: s.hills ?? null, gc: s.gc ?? null, tt: s.tt ?? null, odr: s.oneday ?? null, kg: j.rider.weightKg ?? null, born: j.rider.birthYear ?? null });
-  }
-  for (const r of j.results ?? []) {
-    if (r.rowType === 'classification' || !r.date || r.rank == null) { if (r.rowType === 'classification') cov.dropped++; continue; }
-    // DEDUPE-GUARD: re-scrapede rytterfiler (midt i Touren) indeholder nu
-    // tour-de-france-2026-rækker — dem folder vi ALTID ind fra etape-filerne,
-    // så de springes over her (ellers dobbelttælles formen).
-    if (r.raceSlug === 'tour-de-france' && r.year === 2026) continue;
-    const slug = SLUG_ALIAS[r.raceSlug] ?? r.raceSlug;
-    const exact = r.stageNo != null ? profileIndex.get(`${slug}-${r.year}-${r.stageNo}`) : undefined;
-    const profile = exact ?? classifyStage({ distanceKm: r.distanceKm ?? 0, verticalM: r.verticalM ?? 0, discipline: r.discipline ?? 'road' });
-    exact ? cov.exact++ : cov.fallback++;
-    history.get(key)!.push({ riderId: 0, date: r.date, profile, rank: r.rank, finished: true });
-  }
+const fh = buildFormHistory(PCS, f('fixtures/riders'), riderMap);
+const { races, stages, riders, riderFiles } = fh;
+const cov = fh.stats;
+console.log(`riders: ${riderFiles.length} sæson-filer (${cov.exact} eksakt + ${cov.fallback} fallback profiler, ${cov.dropped} classification droppet; ${cov.viaMap} koblet via koblingstabellen) + ${cov.filled} kun-fra-stage-filer + ${cov.liveFolded} live-Tour-resultater foldet ind i eksisterende ryttere.`);
+for (const m of fh.fuzzyFallbacks) console.log(`rider-map: ADVARSEL ${m}`);
+for (const m of fh.possibleDuplicates) console.log(`riders: ADVARSEL mulig dublet: ${m}`);
+// BUILD-KONTROL: samme person som to form-ryttere = formen er delt i to.
+if (fh.duplicatePersons.length) {
+  console.error(`\nBUILD STOPPET: ${fh.duplicatePersons.length} person(er) optræder som flere form-ryttere:`);
+  for (const d of fh.duplicatePersons) console.error(`  ${d.holdetName} (personId ${d.personId}): ${d.keys.join(' | ')}`);
+  if (maskDir) rmSync(maskDir, { recursive: true, force: true });
+  process.exit(1);
 }
-// Keys der stammer fra en rytter-fil (sæson-historik til juni). Rytter-filerne
-// er hentet FØR Touren (capturedAt ~30/6), så tour-de-france-2026-etaperne er
-// IKKE i dem → de kan foldes ind uden dobbelttælling. Dauphiné/Suisse/Giro er
-// derimod allerede i filerne, så dem må vi ikke tilføje igen.
-const filedKeys = new Set(history.keys());
-// SECONDARY: 2026 stage results. For ryttere UDEN sæson-fil: alle etaper
-// (cold-start). For ryttere MED fil: KUN den live Tour (E1+), så deres form
-// opdateres løbende med tourens egne resultater, uden at dobbelttælle for-løb.
-let filled = 0, liveFolded = 0;
-for (const st of stages) {
-  for (const fin of st.finishers) {
-    const key = nameKey(fin.slug.replace(/-/g, ' '));
-    if (filedKeys.has(key)) {
-      if (st.race !== 'tour-de-france') continue; // for-løb ligger allerede i filen
-      liveFolded++;
-    } else {
-      if (!rawNameByKey.has(key)) { rawNameByKey.set(key, fin.slug); filled++; }
-      if (!history.has(key)) history.set(key, []);
-    }
-    history.get(key)!.push({ riderId: 0, date: st.date, profile: st.profile, rank: fin.rank, finished: true });
-  }
-}
-console.log(`riders: ${riderFiles.length} sæson-filer (${cov.exact} eksakt + ${cov.fallback} fallback profiler, ${cov.dropped} classification droppet) + ${filled} kun-fra-stage-filer + ${liveFolded} live-Tour-resultater foldet ind i eksisterende ryttere.`);
-
-// as-of = SENESTE resultatdato i data (dynamisk!). Hardcodet dato ville få
-// no-lookahead-reglen i form.ts til at IGNORERE nye tour-etaper efterhånden
-// som de uploades — formen skal altid stå på "dagen for seneste resultat".
-let maxDate = '2026-07-03';
-for (const results of history.values()) for (const r of results) if (r.date > maxDate) maxDate = r.date;
-const asOf = new Date(maxDate);
-
-const riders = [...history.entries()].map(([key, results]) => {
-  const fit: Record<string, number> = {};
-  for (const p of PROFILES) fit[p] = profileFit(results, p, asOf);
-  // AFLEDT: stejl punch (mur-finale) kræver BÅDE punch og klatreevne — rene
-  // sprintere vinder blød punch (drag-spurt) men ender nr. 27-179 på mure
-  // (TdF25 E2/E4/E7). Ingen historik-rækker klassificeres punch_steep; fittet
-  // afledes: 0.6·punch + 0.4·max(mountain, break).
-  fit['punch_steep'] = +(0.6 * fit['punch'] + 0.4 * Math.max(fit['mountain'], fit['break'])).toFixed(3);
-  const spec = specByKey.get(key);
-  return { key, name: rawNameByKey.get(key)!, form: form(results, asOf), fit, n: results.length, ...(spec ? { spec } : {}) };
-});
-if (specByKey.size) console.log(`specialties: ${specByKey.size} ryttere med PCS-ryttertype-prior (pcs-rider v3).`);
+if (fh.startersWithoutSeasonFile.length) console.log(`riders: ADVARSEL ${fh.startersWithoutSeasonFile.length} startende uden sæsonfil: ${fh.startersWithoutSeasonFile.map((e) => e.holdetName).join(', ')}.`);
+const asOf = new Date(fh.maxDate);
+if (cov.specialties) console.log(`specialties: ${cov.specialties} ryttere med PCS-ryttertype-prior (pcs-rider v3).`);
 // KENDT LÆK i as-of-mode (ikke maskeret, så backtesten matcher revisionens
 // reference): rytter-filernes PCS-specialties er karriere-point PÅ HENTE-
 // TIDSPUNKTET. En fil hentet efter etape N's dato kan derfor indeholde point
@@ -236,60 +172,24 @@ try {
 
 // ÆGTE GC-stilling fra nyeste TdF-etapefil m. gc-felt (pcs-results v6+): gør
 // fladens GC-indkomst/dag deterministisk (stilling × officiel tabel) i stedet
-// for model-sandsynligheder. Ældre scrapes uden gc-felt → null (model-fallback).
-let actualGc: Array<{ rank: number; name: string }> | null = null;
+// for model-sandsynligheder. Plausibilitets-gaten (troværdig leder + leder-
+// stabilitet) ligger i scripts/lib/gcGate.ts — samme regler som valideringen.
+// Hver plads beriges med holdets personId + kanonisk nøgle fra koblingstabellen,
+// så motoren (gcActualMap) kobler på id og ikke på navn ("Pidcock Tom" ↔
+// "Thomas Pidcock").
+let actualGc: Array<{ rank: number; name: string; personId: number | null; key: string | null }> | null = null;
 try {
-  // PLAUSIBILITETS-GATE: snippet'ens GC-fangst kan gribe den forkerte tabel
-  // (E8 fangede grøn-trøje-stilling, E9 udbryder-orden) → forkert GC-indkomst
-  // (fx Johannessen 90k, Pogačar 0). Kræv derfor at den fangede GC-LEDER er en
-  // troværdig sammenlagt-kandidat efter modellens egen klatre+form-styrke, og
-  // at flere af top-5 genfindes i modellens GC-top. Ellers → null (model).
-  const gcStrengthKeys = riders
-    .map((r) => ({ key: r.key, s: r.form + EV_BETA * (0.7 * (r.fit['mountain'] || 0) + 0.3 * (r.fit['itt'] || 0)) }))
-    .sort((a, b) => b.s - a.s)
-    .map((x) => x.key);
-  const modelTop = (n: number) => new Set(gcStrengthKeys.slice(0, n));
-  const riderKeySet = new Set(riders.map((r) => r.key));
-  const matchKey = (name: string) => {
-    const k = nameKey(name); if (riderKeySet.has(k)) return k;
-    const toks = k.split(' ');
-    const hit = riders.find((r) => { const rk = r.key.split(' '); return rk.every((t) => toks.includes(t)) || toks.every((t) => rk.includes(t)); });
-    return hit ? hit.key : null;
-  };
-  // Scan ÆLDSTE→NYESTE og hold på den seneste GODKENDTE GC, så en
-  // LEDER-STABILITETS-check kan bruges: gul trøje skifter sjældent, og når en
-  // fanget "GC" har etapevinderen som ny leder, er det næsten altid etape-
-  // resultatet (E15/E16: Evenepoel vandt begge etaper → snippet greb resultatet,
-  // ikke stillingen, hvor Pogačar stadig fører). Uden dette slap etape-
-  // resultatet igennem på bjerg/ITT-dage (leder = troværdig GC-rytter + højt
-  // model-overlap). REGEL: afvis en fangst hvis dens leder = etapens vinder OG
-  // ≠ forrige godkendte GC-leder.
-  const stageFiles = readdirSync(PCS)
-    .map((x) => x.match(/^tour-de-france-2026-stage-(\d+)\.json$/))
-    .filter(Boolean)
-    .sort((a, b) => Number(a![1]) - Number(b![1]));
-  const top6 = modelTop(6), top15 = modelTop(15);
-  let acceptedLeaderKey: string | null = null, acceptedStage = 0;
-  for (const sf of stageFiles) {
-    const j = JSON.parse(readFileSync(join(PCS, sf![0]), 'utf8'));
-    if (!Array.isArray(j.gc) || !j.gc.length) continue;
-    const stageNo = Number(sf![1]);
-    const leaderKey = matchKey(j.gc[0].name);
-    const overlap = j.gc.slice(0, 5).map((g: any) => matchKey(g.name)).filter((k: string | null) => k && top15.has(k)).length;
-    const winnerKey = Array.isArray(j.results) && j.results[0] ? matchKey(j.results[0].riderName || '') : null;
-    const looksLikeStageResult = leaderKey != null && winnerKey != null && leaderKey === winnerKey && acceptedLeaderKey != null && leaderKey !== acceptedLeaderKey;
-    if (!leaderKey || !top6.has(leaderKey) || overlap < 2) {
-      console.log(`actualGc: E${stageNo}-gc AFVIST (leder "${j.gc[0].name}" ikke troværdig GC-leder; ${overlap}/5 overlap).`);
-      continue;
-    }
-    if (looksLikeStageResult) {
-      console.log(`actualGc: E${stageNo}-gc AFVIST (leder "${j.gc[0].name}" = etapens vinder OG ≠ forrige GC-leder → snippet fangede etaperesultatet, ikke stillingen).`);
-      continue;
-    }
-    actualGc = j.gc; acceptedLeaderKey = leaderKey; acceptedStage = stageNo;
-  }
-  if (actualGc) console.log(`actualGc: samlet stilling efter E${acceptedStage} (${actualGc.length} ryttere, leder ${actualGc[0].name}) → deterministisk GC-kanal.`);
-  else console.log('actualGc: ingen troværdig GC-stilling — GC-kanal = model (form + klatre).');
+  const sel = selectActualGc(PCS, riders, riderMap);
+  for (const v of sel.verdicts) if (v.status === 'afvist') console.log(`actualGc: E${v.stageNo}-gc AFVIST (${v.reason}).`);
+  for (const m of sel.fuzzyNames) console.log(`actualGc: ADVARSEL GC-navn ${m} koblet via fuzzy (ikke i koblingstabellen).`);
+  if (sel.accepted) {
+    actualGc = sel.accepted.gc.map((g) => {
+      const e = riderMap?.byNameKey.get(nameKey(g.name));
+      if (riderMap && !e) console.log(`actualGc: ADVARSEL "${g.name}" (GC ${g.rank}) står ikke i koblingstabellen — motoren kobler på navn.`);
+      return { rank: g.rank, name: g.name, personId: e ? e.personId : null, key: e ? canonicalKey(e) : null };
+    });
+    console.log(`actualGc: samlet stilling efter E${sel.accepted.stageNo} (${actualGc.length} ryttere, leder ${actualGc[0].name}; ${actualGc.filter((g) => g.personId != null).length}/${actualGc.length} koblet på personId) → deterministisk GC-kanal.`);
+  } else console.log('actualGc: ingen troværdig GC-stilling — GC-kanal = model (form + klatre).');
 } catch (e) { console.log('actualGc: fejl ved indlæsning — GC-kanal = model.', e); }
 
 // Nyeste holdet-snapshot (after-stage-N) bundtes med, så fladen auto-indlæser
@@ -338,6 +238,20 @@ try {
   const ks = Object.keys(priceHistory).sort((a, b) => +a - +b);
   console.log(`priceHistory: ${ks.length} etape-snapshots indbygget (E${ks.join(', E')}) → facit sikkert morgen OG aften.`);
 } catch { /* ok */ }
+// FACIT-VINDUER: facit for etape N = pris(after-N) − pris(nærmeste after-M, M<N).
+// Mangler after-(N−1), dækker Δ FLERE etaper (E8 = E7+E8, fordi after-7
+// mangler). Det skrives eksplicit her, så fladen/motoren (facitWindow) kan
+// markere det i stedet for stiltiende at kalde det "etape N".
+const facitWindows: Record<string, { from: number; to: number; stages: number[]; multiStage: boolean }> = {};
+{
+  const ks = Object.keys(priceHistory).map(Number).sort((a, b) => a - b);
+  for (let i = 1; i < ks.length; i++) {
+    const from = ks[i - 1], to = ks[i];
+    facitWindows[to] = { from, to, stages: Array.from({ length: to - from }, (_, k) => from + 1 + k), multiStage: to - from > 1 };
+  }
+  const multi = Object.values(facitWindows).filter((w) => w.multiStage);
+  if (multi.length) console.log(`facitWindows: ADVARSEL ${multi.map((w) => `facit E${w.to} dækker E${w.stages.join('+E')} (after-stage-${w.to - 1} mangler)`).join('; ')} — markeres som flere-etapers.`);
+}
 
 // ETAPERESULTATER pr. etape (kompakt) → fladen kan AUTO-evaluere hver logget
 // beslutning ved load (etape-evaluering: ρ + kaptajn-placeringer), ligesom
@@ -354,7 +268,9 @@ try {
     if (!Array.isArray(j.results) || !j.results.length) continue;
     const fin: Array<[string, number]> = [], out: string[] = [];
     for (const r of j.results) {
-      const key = nameKey(r.riderName || (r.riderSlug || '').replace(/-/g, ' '));
+      // koblingstabel først (slug → holdet-nøgle), så evalueringen matcher eksakt
+      const e = r.riderSlug ? riderMap?.bySlug.get(r.riderSlug) : undefined;
+      const key = e ? canonicalKey(e) : nameKey(r.riderName || (r.riderSlug || '').replace(/-/g, ' '));
       if (!key) continue;
       if (r.rank != null) fin.push([key, r.rank]);
       else if (['DNF', 'DNS', 'OTL', 'DSQ'].includes(r.status)) out.push(key);
@@ -378,6 +294,7 @@ const out = {
   route,
   actualGc,
   priceHistory,
+  facitWindows,
   stageResults,
   riders,
 };

@@ -18,6 +18,8 @@
     "backtest:leverage": "tsx scripts/backtestLeverage.ts",
     "calibrate:ev": "tsx scripts/calibrateEV.ts",
     "build:web": "tsx scripts/buildWeb.ts",
+    "validate": "tsx scripts/validateFixtures.ts",
+    "ridermap": "tsx scripts/riderMap.ts",
     "coverage:riders": "tsx scripts/riderCoverage.ts",
     "calibrate:winprob": "tsx scripts/calibrateWinProb.ts",
     "calibrate:dnf": "tsx scripts/calibrateDnf.ts",

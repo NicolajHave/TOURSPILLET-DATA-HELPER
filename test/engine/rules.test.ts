@@ -5,11 +5,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  PAY_STAGE, PTS_FINISH, PTS_KR, KOM_MTN, FIELD_VALUE, PAY_TEAM, TEAM_KR, DNF_PEN, PAY_TTT,
+  PAY_STAGE, PTS_FINISH, PTS_KR, KOM_MTN, FIELD_VALUE, PAY_TEAM, DNF_PEN, PEN_DNF, PEN_DNS, OUT_STAGE_EV, PAY_TTT,
   GC_DAILY, YELLOW, ETAPEBONUS, JERSEY_KR, RS, valueOfRank, rankForValue,
 } from '../../src/engine';
 
 const PROFILES = ['sprint', 'punch', 'punch_steep', 'mountain', 'break', 'itt', 'ttt'];
+const STAGE_PROFILES = PROFILES.filter((p) => p !== 'ttt'); // profiler med individuel etapetabel
 
 test('etapeplacering = RULES.md §Etapeplacering (1-15, 16+ = 0)', () => {
   assert.deepEqual(PAY_STAGE, [200000, 150000, 130000, 120000, 110000, 100000, 95000, 90000, 85000, 80000, 70000, 55000, 40000, 30000, 15000]);
@@ -34,22 +35,25 @@ test('trøjer: point 25k · bjerg 25k · ungdom 15k', () => {
 test('TTT-holdtabel og holdbonus = RULES.md §TTT/§Holdbonus', () => {
   assert.deepEqual(PAY_TTT, [200000, 150000, 100000, 50000, 25000]);
   assert.deepEqual(PAY_TEAM, [60000, 30000, 20000]);
-  // EV-kanalen tilnærmer 60k+30k+20k ≈ 110k·P(hold vinder) (P(2.)≈P(3.)≈P(1.)).
-  assert.equal(TEAM_KR, PAY_TEAM[0] + PAY_TEAM[1] + PAY_TEAM[2]);
 });
 
 test('spurt-/bjergpoint: 3.000 kr pr. point', () => {
   assert.equal(PTS_KR, 3000);
 });
 
-test('TODO(RULES.md §Spurt-/bjergpoint): flade etaper giver 70 point ved målstregen — motoren bruger 50', () => {
-  // NUVÆRENDE adfærd (bevidst ikke rettet i bølge 1): sprint-vinder = 50 pt.
-  assert.equal(PTS_FINISH.sprint[0], 50);
-  assert.equal(valueOfRank(1, 'sprint'), 200000 + 50 * 3000);
+test('RULES.md §Spurt-/bjergpoint: flade etaper giver 70 point til vinderen ved målstregen', () => {
+  assert.equal(PTS_FINISH.sprint[0], 70);
+  assert.equal(valueOfRank(1, 'sprint'), 200000 + 70 * 3000);
+  // TODO(RULES.md): plads 2–15 er ubekræftet for 2026 — den gamle skala står uændret.
+  assert.deepEqual(PTS_FINISH.sprint.slice(1), [30, 20, 18, 16, 14, 12, 10, 8, 7, 6, 5, 4, 3, 2]);
 });
 
 test('DNF/DNS: blended straf 75k (RULES.md: DNF −50k, DNS −100k)', () => {
+  assert.equal(PEN_DNF, 50000);
+  assert.equal(PEN_DNS, 100000);
   assert.equal(DNF_PEN, (50000 + 100000) / 2);
+  // udgået rytter stiller ikke til start → DNS-straf pr. etape (set i holdet-data: −100k/etape)
+  assert.equal(OUT_STAGE_EV, -100000);
 });
 
 test('sen ankomst: felt-værdien (plads > 15) ligger inden for reglernes loft [−90k, 0]', () => {
@@ -64,17 +68,15 @@ test('finans: transfergebyr 1 %, bankrente 0,5 % pr. runde', () => {
 
 // ---------------- valueOfRank ----------------
 const EXPECT: Record<string, { r1: number; r15: number; r16: number }> = {
-  sprint:      { r1: 200000 + 3000 * 50, r15: 15000 + 3000 * 2, r16: 0 },
+  sprint:      { r1: 200000 + 3000 * 70, r15: 15000 + 3000 * 2, r16: 0 },
   punch:       { r1: 200000 + 3000 * 30, r15: 15000 + 3000 * 2, r16: -15000 },
   punch_steep: { r1: 200000 + 3000 * 30, r15: 15000 + 3000 * 2, r16: -30000 },
   mountain:    { r1: 200000 + 3000 * 20 + 150000, r15: 15000 + 3000 * 1, r16: -60000 },
   break:       { r1: 200000 + 3000 * 20, r15: 15000 + 3000 * 1, r16: -35000 },
   itt:         { r1: 200000 + 3000 * 20, r15: 15000 + 3000 * 1, r16: -12000 },
-  // TODO(RULES.md §TTT): "Ingen individuel etapeplacerings-tabel på TTT" —
-  // valueOfRank(·,'ttt') falder alligevel tilbage til etapetabel + break-point.
-  // Board/MC bruger den ikke (tttMonteCarlo), men transferHorizons' "Sikkerhed"
-  // (rankForValue på 1. bens profil) og r.evDet gør.
-  ttt:         { r1: 200000 + 3000 * 20, r15: 15000 + 3000 * 1, r16: 0 },
+  // RULES.md §TTT: "Ingen individuel etapeplacerings-tabel på TTT" → 0 overalt
+  // (betalingen er holdplacering + GC i TTT-simuleringen).
+  ttt:         { r1: 0, r15: 0, r16: 0 },
 };
 
 for (const p of PROFILES) {
@@ -106,11 +108,11 @@ test('ukendt profil → break-pointskala, felt 0', () => {
 });
 
 test('valueOfRank er strengt faldende over 1-15 for alle profiler (forudsætning for inversen)', () => {
-  for (const p of PROFILES) for (let r = 1; r < 15; r++) assert.ok(valueOfRank(r, p) > valueOfRank(r + 1, p), `${p} ${r}`);
+  for (const p of STAGE_PROFILES) for (let r = 1; r < 15; r++) assert.ok(valueOfRank(r, p) > valueOfRank(r + 1, p), `${p} ${r}`);
 });
 
 // ---------------- rankForValue (invers) ----------------
-for (const p of PROFILES) {
+for (const p of STAGE_PROFILES) {
   test(`rankForValue er invers af valueOfRank: ${p}`, () => {
     for (let r = 1; r <= 15; r++) assert.equal(rankForValue(valueOfRank(r, p), p), r);
     // mellem to pladser → dårligste plads der stadig når målet
@@ -126,4 +128,13 @@ for (const p of PROFILES) {
 test('rankForValue: mål lige over felt-værdi kræver top-15 (plads 15)', () => {
   assert.equal(rankForValue(FIELD_VALUE.mountain + 1, 'mountain'), 15);
   assert.equal(rankForValue(1, 'sprint'), 15);
+});
+
+test('TTT: ingen individuel etapepræmie; rankForValue oversætter til HOLDplacering (PAY_TTT)', () => {
+  for (const r of [1, 2, 5, 15, 16]) assert.equal(valueOfRank(r, 'ttt'), 0);
+  assert.equal(rankForValue(0, 'ttt'), Infinity);
+  assert.equal(rankForValue(25000, 'ttt'), 5);
+  assert.equal(rankForValue(100001, 'ttt'), 2);
+  assert.equal(rankForValue(200000, 'ttt'), 1);
+  assert.equal(rankForValue(250000, 'ttt'), 1);
 });

@@ -9,7 +9,7 @@
 import type { EngineContext, Row } from './types';
 import { MC, mulberry32, gammaFor } from './context';
 import { GC_DAILY, YELLOW, JERSEY_KR } from './rules';
-import { nameKey } from './names';
+import { nameKey, fuzzyKey, warnFuzzy } from './names';
 
 export function gcProbs(ctx: EngineContext): Map<Row, number> {
   if (ctx.gcCache) return ctx.gcCache;
@@ -49,11 +49,29 @@ export function gcActualMap(ctx: EngineContext): Map<Row, number> | null {
   ctx.gcActual = map;
   for (const g of ctx.snap.actualGc) {
     if (!g.rank || g.rank > 10) continue;
-    const keys = nameKey(g.name).split(' ');
-    const row = ctx.field.find((r) => { const rk = nameKey(r.name).split(' '); return rk.every((t) => keys.includes(t)) || keys.every((t) => rk.includes(t)); });
+    const row = gcRowFor(ctx, g);
     if (row) map.set(row, GC_DAILY[g.rank - 1] + (g.rank === 1 ? YELLOW : 0));
   }
   return map;
+}
+
+/** GC-plads → felt-række. Koblingstabellen først (personId, sat af buildWeb),
+ *  så eksakt navnenøgle, og til sidst den fælles fuzzy-navnematch (fuzzyKey:
+ *  delmængde begge veje + initial-match, kræver ENTYDIGT hit) med advarsel.
+ *  Den gamle rene token-delmængde ramte ikke "Pidcock Tom" ↔ "Thomas Pidcock"
+ *  (nr. 8 samlet fik 0 kr i GC-dagspenge). */
+export function gcRowFor(ctx: EngineContext, g: { name: string; personId?: number | null; key?: string | null }): Row | null {
+  // kendt personId: kun den rytter (er han ikke i feltet, er der intet match — ingen navne-gæt)
+  if (g.personId != null) return ctx.field.find((x) => x.personId === g.personId) ?? null;
+  const keys = ctx.field.map((r) => nameKey(r.name));
+  const k = g.key ?? nameKey(g.name);
+  const exact = keys.indexOf(k);
+  if (exact >= 0) return ctx.field[exact];
+  const fk = fuzzyKey(nameKey(g.name), keys);
+  if (!fk) return null;
+  const row = ctx.field[keys.indexOf(fk)];
+  warnFuzzy(ctx.snap, `gcActualMap: GC-navn "${g.name}" → "${row.name}" via fuzzy-navnematch (ikke koblet på personId)`);
+  return row;
 }
 
 // Trøje-indkomst (officielt: point 25k · bjerg 25k · ungdom 15k pr. dag; gul
