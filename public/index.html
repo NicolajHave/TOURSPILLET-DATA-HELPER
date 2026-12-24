@@ -278,68 +278,21 @@
 <footer>Model: form + β·profileFit → Plackett-Luce → værdikurve (Dauphiné-inferred).
 Kalibreret TdF 2025, holdout Vuelta 2025. Leverage valideres LIVE — det er formålet med loggen.</footer>
 
+<script src="./engine.js"></script>
 <script>
+// UI-laget: render, events og localStorage. Selve motoren (regelkonstanter,
+// styrke, Monte Carlo, GC/trøjer, transfer/rådgiver, turnering, evaluering)
+// ligger som rene moduler i src/engine/ og bundles til ./engine.js (global
+// `Engine`) af `npm run build:web`. Global tilstand er samlet i én kontekst
+// (CTX = felt + caches) pr. "Beregn".
+const {
+  kr, nameKey, prepareSnap, computeBoard, decisionRecord, evOnProfile, gcDayOf,
+  transferHorizons, adviseCore, tournamentSim, stageEvalCore, facitCore,
+  TEAM_KR, GC_DAILY, YELLOW, OPP_N, TSAMPLES,
+} = Engine;
 let SNAP = null;
+let CTX = null; // motor-kontekst for seneste "Beregn" (CTX.field === window._field)
 const $ = (id) => document.getElementById(id);
-
-// ---- model math (kept in sync with src/lib: nameKey, valueOfRank, leverage) ----
-function tokensOf(s) {
-  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-    .replace(/[^a-z\s-]/g, ' ').split(/[\s-]+/).filter(Boolean);
-}
-function nameKey(s) { return tokensOf(s).sort().join(' '); }
-/** Robust holdet-name -> form-rider match. holdet and PCS disagree on nicknames
- *  (Thomas/Tom Pidcock), surname additions (Gee/Gee-West) and middle names
- *  (Ion Izagirre / Ion Izagirre Insausti). Try exact, then subset both ways,
- *  then last-name + first-initial — each requiring a UNIQUE hit. */
-function matchForm(name) {
-  const k = nameKey(name);
-  if (SNAP.byKey[k]) return SNAP.byKey[k];
-  const t = tokensOf(name), set = new Set(t);
-  let c = SNAP._R.filter((x) => t.every((y) => x.set.has(y))); if (c.length === 1) return c[0].r;
-  c = SNAP._R.filter((x) => [...x.set].every((y) => set.has(y))); if (c.length === 1) return c[0].r;
-  const li = t.length ? t[t.length - 1] + '|' + t[0][0] : '';
-  c = SNAP._R.filter((x) => x.li === li); if (c.length === 1) return c[0].r;
-  return null;
-}
-// ---- OFFICIEL VÆRDIMOTOR (ruleset 117, docs/RULES.md) ----------------------
-// Vækst = etapetabel + spurt-/bjergpoint(×3k) + GC-tabel + trøjer + holdbonus
-// − sen ankomst (−3k/min, maks −90k). Facit-dekomponering bekræfter 1:1
-// (Kooij E5: 200k + 60k hold + ~50 pt×3k ≈ +470k ✓ · Pogačar E4: ~GC 80k
-// − ~15 min ≈ +34k ✓). Erstatter den empiriske eksponentialkurve fra
-// Dauphiné (hvis bjerg-baseline −67,5k netop VAR sen ankomst-straffen).
-const PAY_STAGE = [200000, 150000, 130000, 120000, 110000, 100000, 95000, 90000, 85000, 80000, 70000, 55000, 40000, 30000, 15000];
-// Spurt-/bjergpoint: 3.000 kr/pt. Finish-point efter TdF-skala pr. etapetype
-// (flad 50/30/20…, punch 30/25/22…, bjerg/break/itt 20/17/15…). Mellemspurter
-// og KOM-point undervejs er IKKE modelleret (typisk udbruddet, lille bias).
-const PTS_FINISH = {
-  sprint:      [50, 30, 20, 18, 16, 14, 12, 10, 8, 7, 6, 5, 4, 3, 2],
-  punch:       [30, 25, 22, 19, 17, 15, 13, 11, 9, 7, 6, 5, 4, 3, 2],
-  punch_steep: [30, 25, 22, 19, 17, 15, 13, 11, 9, 7, 6, 5, 4, 3, 2],
-  mountain:    [20, 17, 15, 13, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1],
-  break:       [20, 17, 15, 13, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1],
-  itt:         [20, 17, 15, 13, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1],
-};
-const PTS_KR = 3000;
-// KOM-point UNDERVEJS på bjergdage (går overvejende til etapens top — de kører
-// forrest over toppene). Kalibreret på E6-facit-residualer: Pogačar ~+170k,
-// Vingegaard ~+45k u-forklaret af tabel+GC+trøjer+hold. n=1 → revideres løbende.
-const KOM_MTN = [150000, 45000, 24000];
-// Felt-værdi (plads >15) = forventet sen ankomst-straf. Kalibreret på
-// realiserede TdF-facit (median uden for top-15): E5 sprint 0 · E2 steep −33k
-// · E4 break −36k · E3 bjerg −60k (p10 = −90k = reglernes loft, bekræftet).
-const FIELD_VALUE = { sprint: 0, punch: -15000, punch_steep: -30000, mountain: -60000, break: -35000, itt: -12000, ttt: 0 };
-// Holdbonus: etapens hold 1/2/3 → 60/30/20k til ALLE holdets ryttere.
-// EV-kanal ≈ 110k·P(hold vinder) (P(2.)≈P(3.)≈P(1.)-tilnærmelse).
-const PAY_TEAM = [60000, 30000, 20000];
-const TEAM_KR = 110000;
-function valueOfRank(rank, profile) {
-  const r = Math.round(rank);
-  if (r >= 1 && r <= 15) return PAY_STAGE[r - 1] + PTS_KR * ((PTS_FINISH[profile] || PTS_FINISH.break)[r - 1] || 0)
-    + (profile === 'mountain' && r <= 3 ? KOM_MTN[r - 1] : 0);
-  return FIELD_VALUE[profile] ?? 0;
-}
-const kr = (n) => Math.round(n).toLocaleString('da-DK');
 
 // ---- nyheds-/styrtflag (manuel fundamental-input, persisteret) ----
 const EXKEY = 'excludedRiders';
@@ -370,8 +323,7 @@ for (let i = 1; i <= 8; i++) {
 }
 
 fetch('./data/form-snapshot.json').then((r) => r.json()).then((s) => {
-  SNAP = s; SNAP.byKey = {}; for (const r of s.riders) SNAP.byKey[r.key] = r;
-  SNAP._R = s.riders.map((r) => { const t = tokensOf(r.name); return { r, set: new Set(r.key.split(' ')), li: t.length ? t[t.length - 1] + '|' + t[0][0] : '' }; });
+  SNAP = prepareSnap(s); // byKey + _R opslags-indekser (Engine.matchForm)
   $('meta').textContent = `form: ${s.riders.length} ryttere · ${s.races.join(' + ')} · as-of ${s.generatedAt}`;
   try { autoEvaluateLogs(); } catch (e) { console.warn('auto-eval fejl', e); } // etaperesultat + facit indbygget → evaluér loggede beslutninger ved load
   // Auto-indlæs nyeste uploadede holdet-snapshot (bundtet af buildWeb ved
@@ -411,326 +363,20 @@ fetch('./data/form-snapshot.json').then((r) => r.json()).then((s) => {
   }
 }).catch(() => { $('meta').textContent = 'form-snapshot mangler (kør build:web)'; });
 
-// --- Plackett-Luce Monte-Carlo (spejler src/lib/forecaster.ts' mekanik) -----
-// Værdikurven er KONVEKS (exp-henfald), så E[værdi(plads)] ≠ værdi(E[plads]):
-// deterministisk "plads 4 → værdi af plads 4" undervurderer ryttere med bred
-// udfaldsfordeling. MC giver ærlige niveauer + σ (spredning) + P(sejr).
-// Vægte = kalibreret styrke^γ — SAMME model som teamWinProb (γ MLE-fittet på
-// etapevindere), IKKE forecasterens ukalibrerede wForm/wFit/wArch-defaults.
-// Seeded (mulberry32) → deterministisk og reproducerbar i loggen.
-const MC = { samples: 3000, top: 15, seed: 42 }; // top-15 = betalingsgrænsen (officiel tabel)
-// γ pr. profil (MLE på etapevindere): bjerg/punch er favorit-dominerede (2.5),
-// break er lotteri (1), sprint midt imellem (1.5). Poolet γ som fallback.
-const gammaFor = (profile) => (SNAP.winProbGammaByProfile && SNAP.winProbGammaByProfile[profile]) || SNAP.winProbGamma || 1;
-// Empirisk DNF/DNS-hazard pr. etape (calibrate:dnf): bjerg 3,4 %, resten <1,2 %.
-const dnfFor = (profile) => (SNAP.dnfRateByProfile && SNAP.dnfRateByProfile[profile]) || 0;
-// OFFICIELLE regler (docs/RULES.md): DNF −50k, DNS −100k → blended hazard-straf
-// (~50/50 i data). Værdiformlens −100k-spike var DNS-events.
-const DNF_PEN = 75000;
-// Officielle TTT- og GC-tabeller (docs/RULES.md):
-const PAY_TTT = [200000, 150000, 100000, 50000, 25000];        // hold 1-5, ALLE ryttere
-const GC_DAILY = [100000, 90000, 80000, 70000, 60000, 50000, 40000, 30000, 20000, 10000];
-const YELLOW = 25000;                                          // + førertrøjen/dag
-// Etapebonus (BANK): antal af DINE 8 i etapens top-15 → indskud (superlineær!)
-const ETAPEBONUS = [0, 4000, 8000, 15000, 35000, 65000, 120000, 220000, 400000];
-function mulberry32(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0; a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-function plMonteCarlo(rows, profile) {
-  const g = gammaFor(profile);
-  const w = rows.map((r) => Math.pow(Math.max(0, r.strength), g));
-  const n = rows.length, TOP = Math.min(MC.top, n);
-  const vField = FIELD_VALUE[profile] ?? 0;
-  const sum = new Array(n).fill(0), sumSq = new Array(n).fill(0), wins = new Array(n).fill(0), top15 = new Array(n).fill(0);
-  const rng = mulberry32(MC.seed);
-  const placed = new Array(n);
-  for (let t = 0; t < MC.samples; t++) {
-    placed.fill(false);
-    let total = 0; for (let k = 0; k < n; k++) total += w[k];
-    for (let pos = 1; pos <= TOP; pos++) {
-      let r = rng() * total, chosen = -1;
-      for (let k = 0; k < n; k++) { if (placed[k]) continue; r -= w[k]; if (r <= 0) { chosen = k; break; } }
-      if (chosen < 0) for (let k = 0; k < n; k++) if (!placed[k]) { chosen = k; break; }
-      placed[chosen] = true; total -= w[chosen];
-      const v = valueOfRank(pos, profile);
-      sum[chosen] += v; sumSq[chosen] += v * v;
-      if (pos === 1) wins[chosen]++;
-      if (pos <= 15) top15[chosen]++;   // → etapebonus-kanalen (BANK)
-    }
-    for (let k = 0; k < n; k++) if (!placed[k]) { sum[k] += vField; sumSq[k] += vField * vField; }
-  }
-  rows.forEach((r, i) => {
-    const mean = sum[i] / MC.samples;
-    r.evPlace = mean;
-    r.sigma = Math.sqrt(Math.max(0, sumSq[i] / MC.samples - mean * mean));
-    r.pWin = wins[i] / MC.samples;
-    r.pTop15 = top15[i] / MC.samples;
-  });
-}
-
-// --- GC-kanalen (SYNLIG men IKKE i expΔ/leverage på normale etaper) ---------
-// OFFICIELLE regler (docs/RULES.md): sammenlagt placering betaler HVER etape —
-// GC 1-10 → 100k/90k/…/10k, + 25k/dag for førertrøjen. Det er den største
-// kanal over 21 dage (fx GC1 = 125k/dag ≈ 2,6M over touren). Beløbene er nu
-// eksakte; USIKKERHEDEN ligger i P(GC-plads) (model). Derfor stadig egen
-// kolonne som tie-breaker, ikke blandet ind i det kalibrerede expΔ.
-// gcStrength = form + β·(0.7·fit_mountain + 0.3·fit_itt); P(plads) via PL-MC.
-let _gcCache = null;
-function gcProbs() {
-  if (_gcCache) return _gcCache;
-  const rows = window._field, beta = SNAP.evBeta, n = rows.length;
-  const g = gammaFor('mountain'); // GC er favorit-domineret som bjerg
-  const w = rows.map((r) => {
-    const gcFit = r.fitObj ? 0.7 * (r.fitObj.mountain || 0) + 0.3 * (r.fitObj.itt || 0) : 0;
-    return Math.pow(Math.max(0, r.form + beta * gcFit), g);
-  });
-  const SAMPLES = 2000, TOP = Math.min(10, n);
-  const sum = new Array(n).fill(0);
-  const rng = mulberry32(MC.seed + 1);
-  const placed = new Array(n);
-  for (let t = 0; t < SAMPLES; t++) {
-    placed.fill(false);
-    let total = 0; for (let k = 0; k < n; k++) total += w[k];
-    for (let pos = 1; pos <= TOP; pos++) {
-      let r = rng() * total, chosen = -1;
-      for (let k = 0; k < n; k++) { if (placed[k]) continue; r -= w[k]; if (r <= 0) { chosen = k; break; } }
-      if (chosen < 0) for (let k = 0; k < n; k++) if (!placed[k]) { chosen = k; break; }
-      placed[chosen] = true; total -= w[chosen];
-      sum[chosen] += GC_DAILY[pos - 1] + (pos === 1 ? YELLOW : 0);
-    }
-  }
-  _gcCache = new Map();
-  rows.forEach((r, i) => _gcCache.set(r, sum[i] / SAMPLES));
-  return _gcCache;
-}
-// ÆGTE GC-stilling (snippet v6 → buildWeb → SNAP.actualGc): når den findes, er
-// GC-kanalen deterministisk (dagens faktiske top-10 betaler tabellen) i stedet
-// for modellens PL-sandsynligheder. Ryttere uden for top-10 → 0.
-let _gcActual;
-function gcActualMap() {
-  if (_gcActual !== undefined) return _gcActual;
-  if (!SNAP.actualGc || !SNAP.actualGc.length) { _gcActual = null; return null; }
-  _gcActual = new Map();
-  for (const g of SNAP.actualGc) {
-    if (!g.rank || g.rank > 10) continue;
-    const keys = nameKey(g.name).split(' ');
-    const row = window._field.find((r) => { const rk = nameKey(r.name).split(' '); return rk.every((t) => keys.includes(t)) || keys.every((t) => rk.includes(t)); });
-    if (row) _gcActual.set(row, GC_DAILY[g.rank - 1] + (g.rank === 1 ? YELLOW : 0));
-  }
-  return _gcActual;
-}
-// Trøje-indkomst (officielt: point 25k · bjerg 25k · ungdom 15k pr. dag; gul
-// er i GC-kanalen). Manuel fundamental-input (trin 1), persisteret lokalt.
+// Trøjebærere (manuel fundamental-input, trin 1), persisteret lokalt. Motoren
+// læser dem ved hvert opslag via kontekstens jerseys()-callback.
 const JKEY = 'jerseyHolders';
 const getJerseys = () => JSON.parse(localStorage.getItem(JKEY) || '{}');
-const JERSEY_KR = { green: 25000, polka: 25000, white: 15000 };
-function jerseyKr(name) {
-  const j = getJerseys(); let s = 0;
-  if (j.green === name) s += JERSEY_KR.green;
-  if (j.polka === name) s += JERSEY_KR.polka;
-  if (j.white === name) s += JERSEY_KR.white;
-  return s;
-}
-const gcDayOf = (r) => (jerseyKr(r.name)) + ((() => { const a = gcActualMap(); return a ? (a.get(r) || 0) : (gcProbs().get(r) || 0); })());
-
-// --- BREAK-score: GC-demotion + blandet specialist-vægt ----------------------
-// REALISERET E4-facit (efter-3 → efter-4, holdet-priser — IKKE PCS-tabellen,
-// som viste sig at være GC-stillingen): udbruddet tog hele værdien (Pedersen
-// +513k, Simmons +366k, Vacek +322k, Træen +248k, Quinn +221k), mens
-// GC-stjernerne SAD OP og kun fik GC-indkomst (Pogačar +34k, Vingegaard +24k,
-// Evenepoel +4k, Del Toro −6k). Derfor: (1) top-12 GC-ledere (bjerg-styrke)
-// demoteres til bunke på break — deres GC-kanal vises separat i +GC-kolonnen;
-// (2) resten rangeres 0.6·bjerg + 0.4·break-fit. Backtest mod det RIGTIGE
-// E4-etaperesultat (as-of 6/7): INGEN variant forudsiger udbruddets
-// sammensætning (bedste = denne: 1/10, ρ≈0.07; ren break-fit/punch-blend/ren
-// form alle ≤0/10) — Pedersen/Simmons/Frigo var usynlige for alle boards.
-// Boardet svarer altså på "hvem KAN betale hvis han kommer med", ikke "hvem
-// kommer med" → break er og bliver LAV-TILLID (⚠): spar transfers, og
-// kaptajn-valget er GC-flooren (stabil GC-dobling) vs. billet i lotteriet.
-const BREAK_GC_LEADERS = 12;
-let _gcLeadCache = null;
-function breakGcLeaders() {
-  if (_gcLeadCache) return _gcLeadCache;
-  const beta = SNAP.evBeta;
-  const mtn = (r) => r.form + beta * ((r.fitObj && r.fitObj.mountain) || 0);
-  _gcLeadCache = new Set([...window._field].sort((a, b) => mtn(b) - mtn(a)).slice(0, BREAK_GC_LEADERS));
-  return _gcLeadCache;
-}
-// BJERG-renhed (Pedersen-fixet): sprinter-domineret profil får form-leddet
-// dæmpet med mtn/(mtn+sprintfit) — grøntrøje-form må ikke floate en sprinter
-// til top-15 på en 4000 hm-dag. Backtest: E6 ρ 0,60→0,69 · E10 7/10→8/10,
-// ρ 0,62→0,73 (ingen forværring af toppen).
-function mtnStrength(r) {
-  if (!r.hasForm) return 0;
-  const beta = SNAP.evBeta, f = r.fitObj || {};
-  const mtn = f.mountain || 0;
-  // PCS-SPECIALTIES som prior når de findes (pcs-rider v3): karriere-point
-  // klatrer vs sprint er et renere ryttertype-signal end vores fits (som kan
-  // være forurenet af fallback-klassificerede etaper). Ellers fit-baseret.
-  const sp = r.spec;
-  const purity = (sp && (sp.clm || sp.spr))
-    ? (sp.clm || 0) / ((sp.clm || 0) + (sp.spr || 0) + 1e-9)
-    : mtn / (mtn + (f.sprint || 0) + 1e-9);
-  return r.form * purity + beta * mtn;
-}
-// Én kilde til profil-styrke (bruges af kandidat-board, teamWinProb OG
-// rådgiver/udsyn via mcEvByProfile — så alle flader er konsistente).
-function strengthOn(r, profile) {
-  if (!r.hasForm) return 0;
-  if (profile === 'break') return breakStrength(r);
-  if (profile === 'mountain') return mtnStrength(r);
-  return r.form + SNAP.evBeta * ((r.fitObj && r.fitObj[profile]) || 0);
-}
-// GC-leder → −1 (Math.max(0,·) i MC/softmax nulstiller ham → altid bunke).
-// FORM×RENHED (E9-bugfix): rå form lod Merlier toppe break-boardet efter to
-// SPRINT-sejre (form 6,0 — og hans klatre-blend er forurenet af fallback-
-// klassificerede kuperede etaper, så et fit-gate kan ikke skille ham fra ægte
-// break-typer). Form-leddet vægtes derfor med profil-RENHED: blend/(blend+
-// sprintfit). Merlier ~0,24 (form tæller kvart), Jegat ~0,84 (næsten fuld).
-// E4-backtest: ρ 0,07→0,14; koster Vacek-hittet (sprinter-typer KAN gå i
-// udbrud på lav-vert-dage — kendt trade-off, break er stadig ⚠ lotteri).
-function breakStrength(r) {
-  if (!r.hasForm) return 0;
-  if (breakGcLeaders().has(r)) return -1;
-  const beta = SNAP.evBeta, f = r.fitObj || {};
-  const blend = 0.6 * (f.mountain || 0) + 0.4 * (f.break || 0);
-  // PCS-specialties-prior når den findes (klatrer+hills vs sprint) — se mtnStrength.
-  const sp = r.spec;
-  const specBlend = sp ? 0.6 * (sp.clm || 0) + 0.4 * (sp.hll || 0) : 0;
-  const purity = (sp && (specBlend || sp.spr))
-    ? specBlend / (specBlend + (sp.spr || 0) + 1e-9)
-    : blend / (blend + (f.sprint || 0) + 1e-9);
-  return r.form * purity + beta * blend;
-}
-
-// TTT efter OFFICIELLE regler (docs/RULES.md): ingen individuel etapetabel —
-// hold 1-5 betaler 200k/150k/100k/50k/25k til ALLE holdets ryttere. Tiden
-// registreres på FØRSTE rytter fra hvert hold → GC efter etapen ordnes efter
-// kryds-rækkefølgen (dyreste/lederen forrest pr. hold) → vinderholdet besætter
-// GC 1-8 og høster sammenlagt-vækst 100k..30k (+25k gul til nr. 1) SAMME aften.
-// MC over holdordenen (PL, tempo-motor^γ) fanger begge kanaler + σ.
-function tttMonteCarlo(rows) {
-  const T = tttTeamStrength();
-  const teams = [...T.strength.keys()];
-  const g = gammaFor('ttt');
-  const w = teams.map((t) => Math.pow(Math.max(0, T.strength.get(t)), g));
-  const members = T.sorted; // afslutter-orden (punch), delt med tttTeamStrength
-  const sum = new Map(rows.map((r) => [r, 0])), sumSq = new Map(rows.map((r) => [r, 0]));
-  const winT = new Map(teams.map((t) => [t, 0]));
-  const rng = mulberry32(MC.seed + 2);
-  for (let s = 0; s < MC.samples; s++) {
-    const placed = new Set(); let total = w.reduce((a, b) => a + b, 0);
-    const order = [];
-    for (let pos = 0; pos < Math.min(5, teams.length); pos++) {
-      let r = rng() * total, chosen = -1;
-      for (let k = 0; k < teams.length; k++) { if (placed.has(k)) continue; r -= w[k]; if (r <= 0) { chosen = k; break; } }
-      if (chosen < 0) for (let k = 0; k < teams.length; k++) if (!placed.has(k)) { chosen = k; break; }
-      placed.add(chosen); total -= w[chosen]; order.push(teams[chosen]);
-    }
-    if (order.length) winT.set(order[0], winT.get(order[0]) + 1);
-    const gain = new Map();
-    order.forEach((t, p) => { for (const m of members.get(t)) gain.set(m, (gain.get(m) || 0) + PAY_TTT[p]); });
-    // GC-toppen: kun holdets ~4 overlevere tæller (motorerne taber 30-90 sek.)
-    let gcRank = 1;
-    outer: for (const t of order) {
-      for (const m of members.get(t).slice(0, TTT_SURVIVORS)) {
-        if (gcRank > 10) break outer;
-        gain.set(m, (gain.get(m) || 0) + GC_DAILY[gcRank - 1] + (gcRank === 1 ? YELLOW : 0));
-        gcRank++;
-      }
-    }
-    for (const r of rows) { const v = gain.get(r) || 0; sum.set(r, sum.get(r) + v); sumSq.set(r, sumSq.get(r) + v * v); }
-  }
-  rows.forEach((r) => {
-    const mean = sum.get(r) / MC.samples;
-    r.evPlace = mean;
-    r.sigma = Math.sqrt(Math.max(0, sumSq.get(r) / MC.samples - mean * mean));
-    r.pWin = (winT.get(r.team) || 0) / MC.samples; // P(HOLDET vinder TTT)
-    r.pTop15 = 0; // ingen individuel etapeplacering på TTT → ingen etapebonus
-  });
-}
 
 function compute() {
   if (!SNAP) { $('status').textContent = 'form-snapshot ikke indlæst'; return; }
   let raw; try { raw = JSON.parse($('snap').value); } catch { $('status').textContent = 'ugyldig JSON'; return; }
-  const persons = raw._embedded?.persons || {}, teams = raw._embedded?.teams || {};
-  const profile = $('profile').value, beta = SNAP.evBeta;
-  const excluded = getExcluded();
-
-  let rows = (raw.items || []).filter((i) => !i.isOut).map((i) => {
-    const p = persons[i.personId] || {}; const name = `${p.firstName || ''} ${p.lastName || ''}`.trim();
-    const m = matchForm(name);
-    const strength = m ? (m.form + beta * (m.fit[profile] || 0)) : 0;
-    return { name, personId: i.personId, team: teams[i.teamId]?.name || '', own: i.popularity ?? 0, price: i.price, strength, hasForm: !!m, ex: excluded.has(name), form: m ? m.form : 0, fitObj: m ? m.fit : null, spec: m ? (m.spec || null) : null };
-  });
-  // field + caches SKAL sættes før sort/EV-loop (teamWinProb + TTT-hold læser _field)
-  window._field = rows; _twpCache = null; _evCache = null; _tttCache = null; _gcCache = null; _gcLeadCache = null; _gcActual = undefined; _profMc = null;
-  // Profil-styrke fra den fælles kilde (break: GC-demotion+specialist;
-  // mountain: sprinter-renhed). Skal ske EFTER window._field er sat
-  // (breakGcLeaders læser hele feltet).
-  if (profile === 'break' || profile === 'mountain') rows.forEach((r) => { r.strength = strengthOn(r, profile); });
-  // FINALE-TYPE (fundamental-input, kun sprint): teknisk bykerne → tog/
-  // positionering vægtes op (sum af 2 stærkeste holdkammeraters sprint-styrke
-  // × 0,2 — E5-backtest viste at en GENEREL togvægt skader, så den aktiveres
-  // KUN når ruteanalysen siger teknisk finale); opad-drag → 30 % punch-evne
-  // blandes ind. Boulevard = ren tophastighed (uændret).
-  const finale = $('finale') ? $('finale').value : 'boulevard';
-  if (profile === 'sprint' && finale !== 'boulevard') {
-    if (finale === 'teknisk') {
-      const byTeam = new Map();
-      rows.forEach((r) => { if (!byTeam.has(r.team)) byTeam.set(r.team, []); byTeam.get(r.team).push(r.strength); });
-      byTeam.forEach((v) => v.sort((a, b) => b - a));
-      rows.forEach((r) => {
-        const others = [...byTeam.get(r.team)];
-        others.splice(others.indexOf(r.strength), 1); // fjern rytterens egen (pre-modifier) styrke
-        r.strength += 0.2 * ((others[0] || 0) + (others[1] || 0));
-      });
-    } else if (finale === 'opad') {
-      rows.forEach((r) => { if (r.fitObj) r.strength = r.form + beta * (0.7 * (r.fitObj.sprint || 0) + 0.3 * (r.fitObj.punch || 0)); });
-    }
-  }
-  const ttt = profile === 'ttt';
-  if (ttt) {
-    // TTT: predRank = forventet GC-plads efter etapen (kryds-rækkefølge:
-    // holdorden × dyreste-forrest). Payout via tttMonteCarlo (officielle regler).
-    const T = tttTeamStrength();
-    rows.forEach((r) => { r.predRank = T.riderRank.get(r) || 999; r.teamRank = T.rank.get(r.team) || 99; });
-    rows.sort((a, b) => a.predRank - b.predRank);
-    tttMonteCarlo(rows);
-  } else {
-    rows.sort((a, b) => b.strength - a.strength);
-    plMonteCarlo(rows, profile); // sætter evPlace/sigma/pWin/pTop15
-  }
-  rows.forEach((r, idx) => {
-    if (!ttt) r.predRank = idx + 1;
-    r.fitP = ttt ? 0 : (r.fitObj ? (r.fitObj[profile] || 0) : 0);
-    r.twp = teamWinProb(r.team, profile);
-    r.evDet = valueOfRank(r.predRank, profile) + TEAM_KR * r.twp;
-    // DNF-hazard (empirisk pr. profil); straf = blended DNF/DNS (officielt −50k/−100k).
-    // Holdbonus (60/30/20k ≈ 110k·P) gælder kun normale etaper — TTT'ens holdkanal ER payouten.
-    r.pDnf = dnfFor(profile);
-    const gross = ttt ? r.evPlace : r.evPlace + TEAM_KR * r.twp;
-    r.ev = (1 - r.pDnf) * gross + r.pDnf * (-DNF_PEN);
-    // Leverage for ALLE (også negativ expΔ): ev·(1−ejer) = din forventede
-    // bevægelse RELATIVT til feltet. Negativ expΔ × høj ejerandel ≈ 0 (feltet
-    // taber det samme som dig); negativ × lav ejerandel = ægte relativt tab.
-    // (Før: kun ev>0 fik leverage → tom kolonne på bjerg/break-dage, hvor
-    // næsten hele feltet realistisk taber værdi — officiel motor gjorde den
-    // gamle guard til en artefakt.)
-    r.lev = r.ev * (1 - r.own);
-    r.perMio = r.price > 0 ? r.ev / (r.price / 1e6) : 0;
-    r.gcDay = gcDayOf(r);
-  });
-  const eligible = rows.filter((r) => !r.ex);
-  // Ved lige expΔ: på TTT foretræk holdets tempo-motor (Ganna-typen), ellers form.
-  const capBetter = (b, a) => b.ev > a.ev || (b.ev === a.ev && (ttt ? tttEngine(b) > tttEngine(a) : b.form > a.form));
-  const captain = eligible.length ? eligible.reduce((a, b) => (capBetter(b, a) ? b : a), eligible[0]) : null;
+  const profile = $('profile').value;
+  // Hele beregningen (match → styrke → finale-modifier → MC → expΔ/leverage/
+  // GC/dag → kaptajn) sker i motoren; her er kun visning tilbage.
+  const board = computeBoard(SNAP, raw, { profile, finale: $('finale') ? $('finale').value : 'boulevard', excluded: getExcluded(), jerseys: getJerseys });
+  const { rows, ttt, captain, varAlt, lowConf } = board;
+  CTX = board.ctx; window._field = rows;
   const sortKey = $('sort').value;
   // Prisloft filtrerer kun VISNINGEN (bunden af markedet) — kaptajn/leverage/
   // beslutningslog regner stadig på hele feltet.
@@ -773,15 +419,6 @@ function compute() {
     };
   });
 
-  const lowConf = profile === 'break' || profile === 'itt' || profile === 'ttt';
-  // Varians-alternativ: blandt top-8 på expΔ, den med størst upside (ev+σ) og
-  // LAVERE ejerskab end kaptajnen — #1-af-30k-spillet er varians ved lige EV.
-  let varAlt = null;
-  if (captain && !ttt) {
-    const top8 = [...eligible].sort((a, b) => b.ev - a.ev).slice(0, 8).filter((r) => r !== captain);
-    const cand = top8.filter((r) => r.own < captain.own || captain.own === 0).sort((a, b) => (b.ev + b.sigma) - (a.ev + a.sigma))[0];
-    if (cand && cand.ev + cand.sigma > captain.ev) varAlt = cand;
-  }
   $('capline').innerHTML = captain
     ? `Anbefalet kaptajn: <b>${captain.name}</b> (expΔ ${kr(captain.ev)} kr ± ${kr(captain.sigma)} · ejer ${(captain.own * 100).toFixed(0)}%${ttt ? ` · P(holdet vinder TTT) ${(captain.pWin * 100).toFixed(0)}% · kaptajnbonus = vækst×1 → gul-tageren er dobbelt værd` : ` · heraf forventet holdbonus ${kr(TEAM_KR * captain.twp)} kr ved P(hold vinder)=${(captain.twp * 100).toFixed(0)}%`})`
       + (lowConf ? ' <span class="neg" style="font-weight:700">⚠ LAV TILLID</span>' : '')
@@ -800,10 +437,7 @@ function compute() {
   $('status').textContent = `${rows.length} aktive ryttere · profil ${profile}`
     + (priceCap ? ` · prisloft ≤ ${(priceCap / 1e6).toLocaleString('da-DK')} mio: ${view.length} i bunden` : '')
     + (exNames.length ? ` · ${exNames.length} udelukket` : '');
-  window._decision = {
-    profile, lowConfidence: lowConf, modelCaptain: captain ? captain.name : null, excluded: exNames,
-    candidates: rows.map((r) => ({ name: r.name, own: +(r.own).toFixed(4), price: r.price, ev: Math.round(r.ev), sigma: Math.round(r.sigma || 0), pWin: +(r.pWin || 0).toFixed(3), gcDay: Math.round(r.gcDay || 0), lev: r.lev === -Infinity ? null : Math.round(r.lev), hasForm: r.hasForm, excluded: r.ex })),
-  };
+  window._decision = decisionRecord(board);
   // datalist for the transfer evaluator (field allerede sat ovenfor)
   const dl = $('riderlist'); dl.innerHTML = '';
   [...rows].sort((a, b) => a.name.localeCompare(b.name, 'da')).forEach((r) => {
@@ -847,11 +481,11 @@ function computeOutlook() {
   let html = '<h3 style="font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;margin:18px 0 4px;color:var(--muted)">🔭 Udsyn — næste etaper</h3>';
   html += '<table><thead><tr><th>Etape</th><th>Profil</th><th style="text-align:left">Top-picks (model) — expΔ</th></tr></thead><tbody>';
   const haveField = !!window._field;
-  if (haveField) _evCache = new Map();
+  if (haveField) CTX.evCache = new Map();
   for (const st of upcoming) {
     let picks = '<span class="muted">indsæt snapshot for picks</span>';
     if (haveField) {
-      const ranked = window._field.filter((r) => !r.ex).map((r) => ({ r, ev: evOnProfile(r, st.profile) })).sort((a, b) => b.ev - a.ev).slice(0, 3);
+      const ranked = window._field.filter((r) => !r.ex).map((r) => ({ r, ev: evOnProfile(CTX, r, st.profile) })).sort((a, b) => b.ev - a.ev).slice(0, 3);
       picks = ranked.map((x, j) => `${j === 0 ? '👑 ' : ''}${x.r.name} <span class="muted">(${kr(x.ev)})</span>`).join(' · ');
     }
     const low = st.profile === 'break' || st.profile === 'itt' || st.profile === 'ttt';
@@ -866,11 +500,11 @@ function computeOutlook() {
     for (let H = 1; H <= upcoming.length; H++) {
       const legs = upcoming.slice(0, H);
       const ranked = window._field.filter((r) => !r.ex)
-        .map((r) => ({ r, ev: legs.reduce((s, st) => s + evOnProfile(r, st.profile), 0) }))
+        .map((r) => ({ r, ev: legs.reduce((s, st) => s + evOnProfile(CTX, r, st.profile), 0) }))
         .sort((a, b) => b.ev - a.ev).slice(0, 3);
       const label = H === 1 ? `E${legs[0].stageNo}` : `E${legs[0].stageNo}–E${legs[legs.length - 1].stageNo}`;
       // GC-indkomsten vises info (·H dage), men rangordenen er ren Σ expΔ (kalibreret).
-      html += `<tr><td>${label} <span class="muted">(${H})</span></td><td style="text-align:left">${ranked.map((x, j) => { const gc = gcDayOf(x.r) * H; return `${j === 0 ? '👑 ' : ''}${x.r.name} <span class="muted">(${kr(x.ev)}${gc >= 1000 ? ` +GC ${kr(gc)}` : ''})</span>`; }).join(' · ')}</td></tr>`;
+      html += `<tr><td>${label} <span class="muted">(${H})</span></td><td style="text-align:left">${ranked.map((x, j) => { const gc = gcDayOf(CTX, x.r) * H; return `${j === 0 ? '👑 ' : ''}${x.r.name} <span class="muted">(${kr(x.ev)}${gc >= 1000 ? ` +GC ${kr(gc)}` : ''})</span>`; }).join(' · ')}</td></tr>`;
     }
     html += '</tbody></table>';
     // TOP-10 over HELE horisonten (dagens etape + de næste 2) — fuldt felt og
@@ -879,13 +513,13 @@ function computeOutlook() {
     const H = upcoming.length;
     const hLabel = H === 1 ? `E${upcoming[0].stageNo}` : `E${upcoming[0].stageNo}–E${upcoming[H - 1].stageNo}`;
     const scored = window._field.filter((r) => !r.ex)
-      .map((r) => ({ r, ev: upcoming.reduce((s, st) => s + evOnProfile(r, st.profile), 0) }))
+      .map((r) => ({ r, ev: upcoming.reduce((s, st) => s + evOnProfile(CTX, r, st.profile), 0) }))
       .sort((a, b) => b.ev - a.ev);
     const top10tbl = (list, title) => {
       let h = `<h3 style="font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;margin:14px 0 4px;color:var(--muted)">${title}</h3>`
         + `<table><thead><tr><th>#</th><th style="text-align:left">Rytter</th><th style="text-align:left">Hold</th><th>Pris</th><th>Ejer%</th><th>Σ expΔ (${hLabel})</th><th title="forventet sammenlagt-vækst over horisontens dage — IKKE i Σ expΔ">+GC (${H} dg)</th></tr></thead><tbody>`;
       list.slice(0, 10).forEach((x, i) => {
-        const gc = gcDayOf(x.r) * H;
+        const gc = gcDayOf(CTX, x.r) * H;
         h += `<tr><td>${i + 1}</td><td style="text-align:left">${x.r.name}</td><td style="text-align:left">${(x.r.team || '').slice(0, 24)}</td>`
           + `<td>${kr(x.r.price)}</td><td>${(x.r.own * 100).toFixed(0)}%</td>`
           + `<td class="${x.ev >= 0 ? 'pos' : 'neg'}">${kr(x.ev)}</td><td class="muted">${gc >= 1000 ? kr(gc) : '–'}</td></tr>`;
@@ -896,178 +530,18 @@ function computeOutlook() {
     html += top10tbl(scored.filter((x) => x.r.price <= 4500000), `🧱 Top-10 over horisonten (${hLabel}) — bunden (≤ 4,5 mio)`);
     html += '<p class="muted">Break-even for et skifte: Σ(expΔ køb − expΔ sælg) over horisonten skal overstige 1 % købsgebyr (+ 0,5 %/etape rente på frigjort kontant). Trin 3/4 regner det præcist pr. skifte — vinderen her er din transfer-kandidat FØR blokken.</p>';
   }
-  if (haveField) _evCache = null;
+  if (haveField) CTX.evCache = null;
   html += '<p class="muted">Samme rytter i toppen 2–3 dage i træk = køb ham FØR blokken (kør hold-rådgiveren). ⚠ = lav-tillids-profil. NB: udsyn + trin 3/4 bruger den officielle etapetabel deterministisk (niveauet er højere end kandidat-tabellens MC-forventning, men <em>rangordenen er den samme</em> — sammenligninger på tværs er konsistente).</p>';
   out.innerHTML = html;
 }
 
-// ---- transfer evaluator (mirrors src/lib/transferEvaluator.ts exactly) ----
-const RS = { transferFee: 0.01, interestRate: 0.005 };
-const DECAY = 0.85, LOWCONF = 0.6;
-// Invers af den officielle tabel: dårligste plads hvis værdi stadig når målet.
-// target ≤ felt-værdien → Infinity ("kan ikke tabe"); over vinder-værdien → 1.
-function rankForValue(target, profile) {
-  if (target <= (FIELD_VALUE[profile] ?? 0)) return Infinity;
-  for (let r = 15; r >= 1; r--) if (valueOfRank(r, profile) >= target) return r;
-  return 1;
-}
+// ---- transfer evaluator (kernen: Engine.transferHorizons) ----
 function describeRank(rank) {
   if (!isFinite(rank)) return '✅ kan ikke tabe (Y slår break-even selv fra feltet)';
   const r = Math.round(rank);
   if (r <= 3) return `🔴 svært — Y skal snitte ~top-${r}`;
   if (r <= 12) return `🟡 middel — Y skal snitte ~plads ${r}`;
   return `🟢 let — Y skal bare snitte ~plads ${r}`;
-}
-/** P(rytterens RIGTIGE hold vinder etapen) ≈ holdets andel af feltets samlede
- *  strength på profilen (grov Plackett-Luce-førstevalgs-proxy, ukalibreret).
- *  Fodrer den fremadrettede holdbonus: expectedTeamBonus = P(hold vinder)·60k
- *  til HVER rytter på holdet — stacking-kanalen fra HANDOVER §2.3. */
-// --- TTT (holdtempo) scoring -------------------------------------------------
-// En TTT er et HOLDresultat: holdet kører samlet, og individuel profil-fit er
-// meningsløs (straffede fx Pogačar til plads 103 fordi han ikke tilfældigvis
-// havde kørt en TTT i 2026). Vi rangerer i stedet HOLD efter deres tempo-motor
-// (gns. af holdets TTT_ENGINES stærkeste ITT-motorer).
-// HOLDET-REGEL: tiden registreres på FØRSTE rytter fra hvert hold over stregen
-// — så holdene bærer stjernen frem, og han krydser først. Indenfor holdet
-// forudsiger vi derfor rækkefølgen efter holdet-pris (spillets egen leder-proxy;
-// Pogačar 17M krydser før Politt 3M), tiebreak form. Hver rytter får sin egen
-// forudsagte plads: hold 1's leder = plads 1, hold 1's nr. 2 = plads 2, osv.
-const TTT_ENGINES = 5;
-const tttEngine = (r) => r.form + SNAP.evBeta * ((r.fitObj && r.fitObj.itt) || 0);
-// Kryds-rækkefølgen indenfor holdet: AFSLUTTEREN krydser først — kaptajnen
-// afleveres i bunden af målbakken og spurter til toppen, mens motorerne
-// (Ganna-typen) brændes af på stigningerne. Proxy = holdets bedste PUNCH-
-// styrke (form + β·punch-fit), tiebreak pris. Valideret mod holdenes egne
-// udmeldinger til E1 2026: rammer Pogačar/UAE, Vingegaard/Visma,
-// Pedersen/Lidl, Evenepoel/RBH, Baudin/EF (pris-proxyen pegede fejlagtigt
-// på motoren Ganna hos INEOS).
-const finisherStrength = (r) => r.form + SNAP.evBeta * ((r.fitObj && r.fitObj.punch) || 0);
-const finisherOrder = (a, b) => finisherStrength(b) - finisherStrength(a) || (b.price || 0) - (a.price || 0);
-// Kun de første SURVIVORS pr. hold overlever stigningerne og tæller i
-// GC-toppen — de tunge motorer taber 30-90 sek. og interleaves IKKE.
-// (Auvergne/ekspert-konsensus: holdene får ~4 mand med over Montjuic-finaler.)
-const TTT_SURVIVORS = 4;
-let _tttCache = null;
-function tttTeamStrength() {
-  if (_tttCache) return _tttCache;
-  const byTeam = new Map();
-  for (const r of window._field) { if (!byTeam.has(r.team)) byTeam.set(r.team, []); byTeam.get(r.team).push(r); }
-  const strength = new Map(), sorted = new Map();
-  for (const [t, arr] of byTeam) {
-    const eng = arr.map(tttEngine).sort((a, b) => b - a).slice(0, TTT_ENGINES);
-    strength.set(t, eng.reduce((s, v) => s + v, 0) / Math.max(eng.length, 1));
-    sorted.set(t, [...arr].sort(finisherOrder));
-  }
-  const orderedTeams = [...strength.entries()].sort((a, b) => b[1] - a[1]).map(([t]) => t);
-  const rank = new Map(), riderRank = new Map();
-  orderedTeams.forEach((t, i) => rank.set(t, i + 1));
-  // GC-orden: hvert holds 4 overlevere (afslutter-orden) FØR næste holds —
-  // derefter alle de afbrændte motorer i samme holdorden.
-  let pos = 1;
-  for (const t of orderedTeams) sorted.get(t).slice(0, TTT_SURVIVORS).forEach((r) => riderRank.set(r, pos++));
-  for (const t of orderedTeams) sorted.get(t).slice(TTT_SURVIVORS).forEach((r) => riderRank.set(r, pos++));
-  _tttCache = { strength, rank, riderRank, sorted };
-  return _tttCache;
-}
-
-let _twpCache = null;
-function teamWinProb(team, profile) {
-  if (!_twpCache) _twpCache = new Map();
-  if (!_twpCache.has(profile)) {
-    const g = gammaFor(profile); // ttt -> poolet γ (team-niveau), ellers per-profil
-    const m = new Map();
-    if (profile === 'ttt') {
-      // P(hold vinder TTT) ≈ softmax over holdenes tempo-styrke (ikke individuel).
-      const T = tttTeamStrength(); let tot = 0; const per = new Map();
-      for (const [t, v] of T.strength) { const p = Math.pow(Math.max(0, v), g); per.set(t, p); tot += p; }
-      for (const [t, v] of per) m.set(t, tot > 0 ? v / tot : 0);
-    } else {
-      const s = (r) => strengthOn(r, profile);
-      let tot = 0; const per = new Map();
-      for (const r of window._field) { const v = Math.pow(Math.max(0, s(r)), g); tot += v; per.set(r.team, (per.get(r.team) || 0) + v); }
-      for (const [t, v] of per) m.set(t, tot > 0 ? v / tot : 0);
-    }
-    _twpCache.set(profile, m);
-  }
-  return _twpCache.get(profile).get(team) || 0;
-}
-// MC-forventet placeringsværdi pr. rytter for EN profil (Carapaz-fixet):
-// den gamle deterministiske "rank = plads i styrkeorden → tabelopslag" faldt
-// af klippen ved plads 15 — en rytter som model-#24 blev værdisat som ren
-// gruppetto (−60k) selvom han har reel sandsynlighedsmasse i top-5/KOM.
-// Derfor: "skift Carapaz → Kirsch kan ikke tabe"-absurditeten. Nu samme
-// PL-MC som kandidat-tabellen (1500 samples, delt seed) → E[værdi] respekterer
-// konveksiteten. Cache pr. profil; nulstilles ved Beregn.
-let _profMc = null;
-function mcEvByProfile(profile) {
-  if (!_profMc) _profMc = new Map();
-  if (_profMc.has(profile)) return _profMc.get(profile);
-  const rows = window._field;
-  const g = gammaFor(profile);
-  const w = rows.map((r) => Math.pow(Math.max(0, strengthOn(r, profile)), g));
-  const n = rows.length, TOP = Math.min(15, n), vField = FIELD_VALUE[profile] ?? 0;
-  const S = 1500;
-  const sum = new Float64Array(n);
-  const rng = mulberry32(MC.seed + 7);
-  const placed = new Array(n);
-  for (let t = 0; t < S; t++) {
-    placed.fill(false);
-    let total = 0; for (let k = 0; k < n; k++) total += w[k];
-    for (let pos = 1; pos <= TOP; pos++) {
-      let x = rng() * total, ch = -1;
-      for (let k = 0; k < n; k++) { if (placed[k]) continue; x -= w[k]; if (x <= 0) { ch = k; break; } }
-      if (ch < 0) for (let k = 0; k < n; k++) if (!placed[k]) { ch = k; break; }
-      placed[ch] = true; total -= w[ch];
-      sum[ch] += valueOfRank(pos, profile);
-    }
-    for (let k = 0; k < n; k++) if (!placed[k]) sum[k] += vField;
-  }
-  const m = new Map(); rows.forEach((r, i) => m.set(r, sum[i] / S));
-  _profMc.set(profile, m);
-  return m;
-}
-/** EV for one rider on one profile: MC-forventet placeringsværdi + forventet
- *  holdbonus. (memo-cache used by the squad advisor's 1000+ evaluations) */
-let _evCache = null;
-function evOnProfile(rider, profile) {
-  const ck = _evCache && rider.name + '|' + profile;
-  if (_evCache && _evCache.has(ck)) return _evCache.get(ck);
-  let ev;
-  if (profile === 'ttt') {
-    // TTT (officielle regler): holdplacering betaler alle på holdet; GC-vækst
-    // efter kryds-rækkefølge. Deterministisk approx til horisont-brug.
-    const T = tttTeamStrength();
-    const tr = T.rank.get(rider.team) || 99, rr = T.riderRank.get(rider) || 999;
-    ev = (tr <= 5 ? PAY_TTT[tr - 1] : 0) + (rr <= 10 ? GC_DAILY[rr - 1] + (rr === 1 ? YELLOW : 0) : 0);
-  } else {
-    ev = (mcEvByProfile(profile).get(rider) ?? (FIELD_VALUE[profile] ?? 0)) + TEAM_KR * teamWinProb(rider.team, profile);
-  }
-  if (_evCache) _evCache.set(ck, ev);
-  return ev;
-}
-/** Core swap math — mirrors src/lib/transferEvaluator.ts (parity-verified). */
-function transferHorizons(X, Y, profiles) {
-  const legs = profiles.map((p) => ({ profile: p, evX: evOnProfile(X, p), evY: evOnProfile(Y, p) }));
-  const fee = Math.round(Y.price * RS.transferFee);
-  const freedCash = X.price - Y.price;
-  let grossDisc = 0, keepDisc = 0, sumDisc = 0, levGross = 0;
-  const horizons = [];
-  legs.forEach((leg, i) => {
-    const w = Math.pow(DECAY, i);
-    grossDisc += w * (leg.evY - leg.evX);
-    keepDisc += w * leg.evX;
-    sumDisc += w;
-    levGross += w * (leg.evY * (1 - Y.own) - leg.evX * (1 - X.own));
-    const H = i + 1;
-    const interestAdj = freedCash * RS.interestRate * H;
-    const netGain = grossDisc - fee + interestAdj;
-    const leverageAdjusted = levGross - fee + interestAdj;
-    const confidence = Math.pow(DECAY, i);
-    const requiredAvgDeltaY = (fee - interestAdj + keepDisc) / sumDisc;
-    const requiredRank = rankForValue(requiredAvgDeltaY, legs[0].profile);
-    horizons.push({ H, netGain, leverageAdjusted, confidence, flagged: confidence < LOWCONF, requiredRank, requiredAvgDeltaY });
-  });
-  return { legs, fee, freedCash, horizons };
 }
 function evalTransfer() {
   if (!window._field) { $('tstatus').textContent = 'kør "Beregn" først'; return; }
@@ -1076,7 +550,7 @@ function evalTransfer() {
   if (!X || !Y) { $('tstatus').textContent = 'vælg både sælg- og køb-rytter fra listen'; return; }
   if (X === Y) { $('tstatus').textContent = 'X og Y er samme rytter'; return; }
   const profiles = [$('h1').value, $('h2').value, $('h3').value].filter(Boolean);
-  const { fee, freedCash, horizons } = transferHorizons(X, Y, profiles);
+  const { fee, freedCash, horizons } = transferHorizons(CTX, X, Y, profiles);
 
   const yFlag = Y.ex ? ' <span class="neg">⚠ Y er ⚑-udelukket på nyheder!</span>' : '';
   // DOM-linjen først: brug den bedste ikke-flagede horisont (typisk hele blokken).
@@ -1103,21 +577,6 @@ function evalTransfer() {
 }
 $('evalgo').onclick = evalTransfer;
 
-// Etapebonus (BANK, officielle regler): antal af dine 8 i etapens top-15 →
-// 4k/8k/15k/35k/65k/120k/220k/400k. SUPERLINEÆR → belønner koncentration på
-// etapetypen. E[bonus] via Poisson-binomial-DP over P(top-15) pr. rytter
-// (uafhængighedsantagelse; pTop15 fra MC'en på den VALGTE etapes profil).
-function expEtapebonus(squad) {
-  let dp = [1];
-  for (const r of squad) {
-    const p = r.pTop15 || 0;
-    const nd = new Array(dp.length + 1).fill(0);
-    dp.forEach((v, k) => { nd[k] += v * (1 - p); nd[k + 1] += v * p; });
-    dp = nd;
-  }
-  return dp.reduce((s, v, k) => s + v * (ETAPEBONUS[k] || 0), 0);
-}
-
 // ---- squad advisor (greedy single-swap, TRIN 5d) ----
 function advise() {
   if (!window._field) { $('advstatus').textContent = 'kør "Beregn" først'; return; }
@@ -1132,31 +591,7 @@ function advise() {
   if (missing.length) { $('advstatus').textContent = 'ukendte navne: ' + missing.join(', '); return; }
   const bank = parseInt(($('advbank').value || '0').replace(/[^\d-]/g, ''), 10) || 0;
   const profiles = [$('h1').value, $('h2').value, $('h3').value].filter(Boolean);
-  const teamCount = new Map();
-  squad.forEach((r) => teamCount.set(r.team, (teamCount.get(r.team) || 0) + 1));
-
-  _evCache = new Map();
-  const baseBonus = expEtapebonus(squad);
-  const proposals = [];
-  for (const X of squad) {
-    for (const Y of window._field) {
-      if (squad.includes(Y) || Y.ex) continue;                       // ⚑ = kan ikke købes
-      if (Y.price > X.price + bank) continue;                         // budget
-      const cnt = (teamCount.get(Y.team) || 0) - (X.team === Y.team ? 1 : 0);
-      if (cnt >= 2) continue;                                         // max 2 pr. rigtigt hold
-      const t = transferHorizons(X, Y, profiles);
-      const ok = t.horizons.filter((h) => !h.flagged);
-      const best = (ok.length ? ok : t.horizons).reduce((a, b) => (b.netGain > a.netGain ? b : a));
-      const dBonus = expEtapebonus(squad.map((m) => (m === X ? Y : m))) - baseBonus;
-      // "i dag" = køb minus sælg ALENE på dagens etape (horisontens 1. ben).
-      // Negativ = skiftet er til de KOMMENDE etaper → timing-rådet "vent".
-      const today = t.legs.length ? t.legs[0].evY - t.legs[0].evX : 0;
-      proposals.push({ X, Y, best, dBonus, today });
-    }
-  }
-  _evCache = null;
-  proposals.sort((a, b) => b.best.netGain - a.best.netGain);
-  const top = proposals.slice(0, 10);
+  const { proposals, top, baseBonus } = adviseCore(CTX, squad, bank, profiles); // ⚑/budget/max-2-pr-hold-filtre + horisont-matematik
 
   let html = '';
   if (!top.length || top[0].best.netGain <= 0) {
@@ -1191,137 +626,7 @@ function advise() {
 }
 $('advgo').onclick = advise;
 
-// ---- 🏆 TURNERINGS-SIM: mit hold vs feltet ---------------------------------
-// Målet er #1 af 30.000 — det afgøres af FORDELINGEN af HELE mit holds udbytte
-// relativt til feltets, ikke af summen af per-rytter-EV'er. Vi simulerer etapen
-// (samme PL-kerne) og udregner pr. udfald mit holds total (placeringsværdi +
-// vinderholds-bonus + GC/dag + kaptajn×2 + etapebonus) mod OPP_N modstander-
-// hold trukket ∝ de ÆGTE ejerandele (chalk-feltet, kaptajn = mest ejede).
-// KORRELATION kommer gratis: holdkammerater scorer i SAMME udfald — stacking
-// øger varians (turnerings-upside), hvilket per-rytter-EV aldrig kunne se.
-// Ærlige begrænsninger (vises i UI): modstandere er ejerskabs-vægtede træk
-// (ikke rigtige holdkombinationer m. budget/max-2-regler); DNF ikke i sim;
-// holdbonus kun vinderholdet (60k, empirisk bekræftet); GC/dag som konstant.
-const OPP_N = 200, TSAMPLES = 1500;
-function tournamentSim(myNames, myCapName) {
-  const rows = window._field, profile = $('profile').value;
-  const ttt = profile === 'ttt';
-  rows.forEach((r, i) => { r._ti = i; });
-  const n = rows.length;
-  const my = myNames.map((nm) => rows.find((r) => r.name === nm)).filter(Boolean);
-  const myCap = rows.find((r) => r.name === myCapName) || my[0];
-  if (my.length !== 8 || !myCap) return null;
-
-  // modstander-hold: vægtet uden tilbagelægning ∝ ejerskab (chalk-feltet)
-  const pool = rows.filter((r) => r.own > 0);
-  if (pool.length < 30) return { error: `kun ${pool.length} ryttere med ejerskab — snapshot uden ejerandele?` };
-  const rng = mulberry32(MC.seed + 3);
-  const opps = [];
-  for (let k = 0; k < OPP_N; k++) {
-    const idx = new Set(); const squad = [];
-    for (let p = 0; p < 8; p++) {
-      let tot = 0; for (let i = 0; i < pool.length; i++) if (!idx.has(i)) tot += pool[i].own;
-      let x = rng() * tot, ch = -1;
-      for (let i = 0; i < pool.length; i++) { if (idx.has(i)) continue; x -= pool[i].own; if (x <= 0) { ch = i; break; } }
-      if (ch < 0) for (let i = 0; i < pool.length; i++) if (!idx.has(i)) { ch = i; break; }
-      idx.add(ch); squad.push(pool[ch]);
-    }
-    opps.push({ squad, cap: squad.reduce((a, b) => (b.own > a.own ? b : a), squad[0]) });
-  }
-
-  // GC/dag som konstant pr. hold (kaptajnens tæller dobbelt); ikke på ttt
-  // (dér ER GC-væksten i selve samplen via kryds-rækkefølgen).
-  const gcConst = (sq, cap) => ttt ? 0 : sq.reduce((s, r) => s + gcDayOf(r), 0) + gcDayOf(cap);
-
-  // per-sample delta-generator
-  const delta = new Float64Array(n); const top15 = new Uint8Array(n);
-  let drawSample;
-  if (ttt) {
-    const T = tttTeamStrength(); const teams = [...T.strength.keys()];
-    const gT = gammaFor('ttt');
-    const wT = teams.map((t) => Math.pow(Math.max(0, T.strength.get(t)), gT));
-    const members = T.sorted; // afslutter-orden (punch), delt med tttTeamStrength
-    drawSample = () => {
-      delta.fill(0); top15.fill(0);
-      const placed = new Set(); let tot = wT.reduce((a, b) => a + b, 0);
-      const order = [];
-      for (let p = 0; p < Math.min(5, teams.length); p++) {
-        let x = rng() * tot, ch = -1;
-        for (let k = 0; k < teams.length; k++) { if (placed.has(k)) continue; x -= wT[k]; if (x <= 0) { ch = k; break; } }
-        if (ch < 0) for (let k = 0; k < teams.length; k++) if (!placed.has(k)) { ch = k; break; }
-        placed.add(ch); tot -= wT[ch]; order.push(teams[ch]);
-      }
-      order.forEach((t, p) => { for (const m of members.get(t)) delta[m._ti] += PAY_TTT[p]; });
-      let gcRank = 1;
-      outer: for (const t of order) for (const m of members.get(t).slice(0, TTT_SURVIVORS)) {
-        if (gcRank > 10) break outer;
-        delta[m._ti] += GC_DAILY[gcRank - 1] + (gcRank === 1 ? YELLOW : 0); gcRank++;
-      }
-    };
-  } else {
-    const g = gammaFor(profile);
-    const w = rows.map((r) => Math.pow(Math.max(0, r.strength), g));
-    const vField = FIELD_VALUE[profile] ?? 0;
-    const TOP = Math.min(MC.top, n); const placed = new Array(n);
-    drawSample = () => {
-      top15.fill(0); placed.fill(false);
-      let tot = 0; for (let k = 0; k < n; k++) tot += w[k];
-      let winnerTeam = null;
-      for (let pos = 1; pos <= TOP; pos++) {
-        let x = rng() * tot, ch = -1;
-        for (let k = 0; k < n; k++) { if (placed[k]) continue; x -= w[k]; if (x <= 0) { ch = k; break; } }
-        if (ch < 0) for (let k = 0; k < n; k++) if (!placed[k]) { ch = k; break; }
-        placed[ch] = true; tot -= w[ch];
-        delta[ch] = valueOfRank(pos, profile);
-        if (pos === 1) winnerTeam = rows[ch].team;
-        if (pos <= 15) top15[ch] = 1;
-      }
-      for (let k = 0; k < n; k++) { if (!placed[k]) delta[k] = vField; if (rows[k].team === winnerTeam) delta[k] += PAY_TEAM[0]; }
-    };
-  }
-
-  const squadTotal = (sq, cap) => {
-    let s = 0, t15 = 0;
-    for (const r of sq) { s += delta[r._ti]; t15 += top15[r._ti]; }
-    return s + delta[cap._ti] + (ETAPEBONUS[t15] || 0);
-  };
-
-  // metrics pr. kaptajn-valg (næsten gratis: base + kaptajn-delta pr. sample)
-  const capStats = my.map(() => ({ pctSum: 0, top10: 0, bot25: 0, evSum: 0 }));
-  const myGc = my.reduce((s, r) => s + (ttt ? 0 : gcDayOf(r)), 0);
-  let oppEvSum = 0;
-  for (let t = 0; t < TSAMPLES; t++) {
-    drawSample();
-    const oppTotals = opps.map((o) => squadTotal(o.squad, o.cap) + gcConst(o.squad, o.cap)).sort((a, b) => a - b);
-    oppEvSum += oppTotals.reduce((a, b) => a + b, 0) / OPP_N;
-    let base = 0, t15 = 0;
-    for (const r of my) { base += delta[r._ti]; t15 += top15[r._ti]; }
-    base += (ETAPEBONUS[t15] || 0) + myGc;
-    my.forEach((capR, ci) => {
-      const tot = base + delta[capR._ti] + (ttt ? 0 : gcDayOf(capR));
-      // percentil via binær søgning i sorterede modstander-totaler
-      let lo = 0, hi = OPP_N;
-      while (lo < hi) { const mid = (lo + hi) >> 1; if (oppTotals[mid] < tot) lo = mid + 1; else hi = mid; }
-      const pct = lo / OPP_N;
-      const st = capStats[ci];
-      st.pctSum += pct; st.evSum += tot;
-      if (pct >= 0.9) st.top10++;
-      if (pct <= 0.25) st.bot25++;
-    });
-  }
-  return {
-    profile, my, myCap,
-    oppEv: oppEvSum / TSAMPLES,
-    captains: my.map((r, ci) => ({
-      name: r.name, isChosen: r === myCap,
-      pct: capStats[ci].pctSum / TSAMPLES,
-      top10: capStats[ci].top10 / TSAMPLES,
-      bot25: capStats[ci].bot25 / TSAMPLES,
-      ev: capStats[ci].evSum / TSAMPLES,
-    })).sort((a, b) => b.top10 - a.top10 || b.pct - a.pct),
-  };
-}
-
+// ---- 🏆 TURNERINGS-check: mit hold vs feltet (simulering: Engine.tournamentSim) ----
 // Renderer er adskilt fra selve simuleringen (dyr: 1500 samples × 200
 // modstandere): kaptajn-valg er allerede beregnet for alle 8 i res.captains
 // (næsten gratis, se tournamentSim), så et kaptajnskifte skal kun GENTEGNE,
@@ -1365,7 +670,7 @@ function tournamentCheck() {
   if (names.length !== 8 || new Set(names).size !== 8) { $('tourstatus').textContent = 'vælg 8 forskellige ryttere i dropdowns først'; return; }
   $('tourstatus').textContent = 'simulerer…';
   setTimeout(() => {
-    const res = tournamentSim(names, $('mycaptain').value);
+    const res = tournamentSim(CTX, $('profile').value, names, $('mycaptain').value);
     if (!res) { $('tourstatus').textContent = 'kunne ikke matche holdet mod feltet'; return; }
     if (res.error) { $('tourstatus').textContent = '⚠ ' + res.error; $('tourout').innerHTML = ''; return; }
     window._tournamentRes = res; // cache til gratis gentegning ved kaptajnskifte
@@ -1430,68 +735,7 @@ $('exportlog').onclick = () => {
 };
 
 // ---- post-etape auto-evaluering (lukker løkken: forudsagt vs faktisk) ------
-function spearman(a, b) {
-  // rang-transformér (gennemsnit ved ties) og brug klassisk ρ = 1 − 6Σd²/(n(n²−1))
-  const rankOf = (arr) => {
-    const idx = arr.map((v, i) => [v, i]).sort((x, y) => x[0] - y[0]);
-    const rk = new Array(arr.length);
-    for (let i = 0; i < idx.length;) {
-      let j = i; while (j + 1 < idx.length && idx[j + 1][0] === idx[i][0]) j++;
-      const avg = (i + j) / 2 + 1;
-      for (let k = i; k <= j; k++) rk[idx[k][1]] = avg;
-      i = j + 1;
-    }
-    return rk;
-  };
-  const ra = rankOf(a), rb = rankOf(b), n = a.length;
-  if (n < 3) return null;
-  let d2 = 0; for (let i = 0; i < n; i++) d2 += (ra[i] - rb[i]) ** 2;
-  return 1 - (6 * d2) / (n * (n * n - 1));
-}
-// FUZZY-opslag (E13-bugfix, delt af manuel + auto): PCS bruger kortformer
-// ("PIDCOCK Tom") hvor holdet skriver fuldt navn ("Thomas Pidcock"). Trappe:
-// eksakt → token-subset → delte tokens + initial-match på resten. Entydigt ellers null.
-function fuzzyKey(k, list) {
-  if (list.includes(k)) return k;
-  const t = k.split(' ');
-  const hits = list.filter((a) => {
-    const at = a.split(' ');
-    if (at.every((x) => t.includes(x)) || t.every((x) => at.includes(x))) return true;
-    const shared = at.filter((x) => t.includes(x));
-    if (!shared.length) return false;
-    const restA = at.filter((x) => !t.includes(x)), restT = t.filter((x) => !at.includes(x));
-    return restA.length === restT.length && restA.every((x, i) => restT[i] && x[0] === restT[i][0]);
-  });
-  return hits.length === 1 ? hits[0] : null;
-}
-// KERNE: given log L + faktiske placeringer (Map nameKey→rang) + udgåede
-// (Set nameKey) → beregn ρ/kaptajn-placeringer, gem på L, returnér til render.
-// Bruges af BÅDE den manuelle evalStage (paste) OG auto-evalueringen (indbygget).
-function stageEvalCore(L, actual, outNames) {
-  const actKeys = [...actual.keys()], outKeys = [...outNames];
-  const rankOf = (nm) => { const m = fuzzyKey(nameKey(nm), actKeys); return m ? actual.get(m) : null; };
-  const isOut = (nm) => !!fuzzyKey(nameKey(nm), outKeys);
-  const cands = L.candidates || [];
-  const withActual = cands.map((c2, i) => ({ ...c2, modelRank: i + 1, actualRank: rankOf(c2.name), wentOut: isOut(c2.name) }));
-  const fin = withActual.filter((c2) => c2.actualRank != null);
-  if (fin.length < 5) return null;
-  const rho = spearman(fin.map((c2) => c2.modelRank), fin.map((c2) => c2.actualRank));
-  const t10 = withActual.slice(0, 10).filter((c2) => (c2.actualRank ?? 999) <= 10).length;
-  const rankTxt = (n) => (n == null ? 'DNF/udenfor' : 'plads ' + n);
-  const capA = L.modelCaptain ? rankOf(L.modelCaptain) : null;
-  const myCapA = L.myCaptain ? rankOf(L.myCaptain) : null;
-  let winnerKey = null; for (const [k, r] of actual) if (r === 1) { winnerKey = k; break; }
-  const candKeys = withActual.map((c2) => nameKey(c2.name));
-  const wk = winnerKey ? fuzzyKey(winnerKey, candKeys) : null;
-  const winRank = wk ? candKeys.indexOf(wk) + 1 : 0;
-  const dnfTop15 = withActual.slice(0, 15).filter((c2) => c2.wentOut).map((c2) => c2.name);
-  const summary = `ρ=${rho == null ? '–' : rho.toFixed(2)} · model-kaptajn ${rankTxt(capA)}`
-    + (L.myCaptain ? ` · min kaptajn ${rankTxt(myCapA)}` : '')
-    + ` · top10-hit ${t10}/10` + (winRank ? ` · vinder var model-#${winRank}` : '')
-    + (dnfTop15.length ? ` · UDGÅET: ${dnfTop15.join(', ')}` : '');
-  L.evaluation = { rho: rho == null ? null : +rho.toFixed(3), matched: fin.length, top10Hit: t10, modelCaptainRank: capA, myCaptainRank: myCapA, winnerModelRank: winRank || null, dnfTop15, evaluatedAt: new Date().toISOString().slice(0, 10) };
-  return { summary, withActual, fin };
-}
+// (kernerne stageEvalCore/facitCore/fuzzyKey/spearman ligger i Engine — her kun UI.)
 function evalStage() {
   const logs = getLogs();
   if (!logs.length) { $('evalstatus').textContent = 'ingen loggede beslutninger endnu'; return; }
@@ -1520,44 +764,6 @@ function evalStage() {
 }
 $('evalstage').onclick = evalStage;
 
-// ---- FACIT: realiseret holdet-værdi (de faktiske point) --------------------
-// Prisændringen mellem to holdet-snapshots ER holdet-scoringen. Vi joiner
-// næste-dags-snapshot (efter) mod beslutningens priser (før, gemt i loggen —
-// eller det aktuelt indlæste snapshot for gamle logs uden pris) og måler:
-// realiseret Δ pr. rytter, dit holds samlede vækst (kaptajn tæller dobbelt),
-// og — det afgørende — om dit hold slog FELTET (ejerskabs-vægtet gns. = hvad
-// den gennemsnitlige manager fik). Det er leverage i rigtige kroner.
-// KERNE: given log L + efter-priser (Map nameKey→pris) + før-priser (obj
-// nameKey→pris) → realiseret Δ pr. rytter, holdtotal (kaptajn×2), felt-baseline.
-// Gemmer L.realized/outcome hvis store=true. Delt af manuel facit + auto.
-function facitCore(L, afterByKey, beforeMap, store) {
-  const cands = L.candidates || [];
-  const beforeOf = (nm) => {
-    if (beforeMap) { const v = beforeMap[nameKey(nm)]; if (v != null) return v; }
-    const c2 = cands.find((x) => nameKey(x.name) === nameKey(nm)); if (c2 && c2.price != null) return c2.price;
-    const f = window._field && window._field.find((r) => nameKey(r.name) === nameKey(nm)); return f ? f.price : null;
-  };
-  const deltaOf = (nm) => { const a = afterByKey.get(nameKey(nm)); const b = beforeOf(nm); return (a != null && b != null) ? a - b : null; };
-  let wSum = 0, wDen = 0, allSum = 0, allN = 0;
-  for (const c2 of cands) { const d = deltaOf(c2.name); if (d == null) continue; allSum += d; allN++; wSum += (c2.own || 0) * d; wDen += (c2.own || 0); }
-  const fieldWeighted = wDen > 0 ? wSum / wDen : 0;
-  const fieldMean = allN > 0 ? allSum / allN : 0;
-  const team = (L.myTeam || '').split(',').map((s) => s.trim()).filter(Boolean);
-  const capN = L.myCaptain || '';
-  let teamTotal = 0; const teamRows = [];
-  for (const nm of team) { const d = deltaOf(nm) || 0; const isCap = nameKey(nm) === nameKey(capN); teamTotal += d + (isCap ? d : 0); teamRows.push({ nm, d, isCap }); }
-  teamRows.sort((a, b) => b.d - a.d);
-  const capDelta = deltaOf(capN);
-  const modelCapDelta = L.modelCaptain ? deltaOf(L.modelCaptain) : null;
-  const teamPer = team.length ? teamRows.reduce((s, r) => s + r.d, 0) / team.length : 0;
-  const beatField = teamPer - fieldWeighted;
-  const summary = `REALISERET: mit hold ${kr(teamTotal)} kr (m. kaptajn×2) · pr. rytter ${kr(teamPer)} vs felt(ejer-vægtet) ${kr(fieldWeighted)} → ${beatField >= 0 ? 'SLOG feltet +' : 'under feltet '}${kr(beatField)}/rytter`
-    + ` · min kaptajn ${capN} ${kr(capDelta || 0)}` + (L.modelCaptain ? ` · model-kaptajn ${L.modelCaptain} ${kr(modelCapDelta || 0)}` : '');
-  if (store) {
-    L.realized = { teamTotal: Math.round(teamTotal), teamPerRider: Math.round(teamPer), fieldWeighted: Math.round(fieldWeighted), fieldMean: Math.round(fieldMean), beatFieldPerRider: Math.round(beatField), myCaptainDelta: capDelta == null ? null : Math.round(capDelta), modelCaptainDelta: modelCapDelta == null ? null : Math.round(modelCapDelta), evaluatedAt: new Date().toISOString().slice(0, 10) };
-  }
-  return { summary, teamRows, fieldWeighted, teamPer, beatField };
-}
 // AUTO-EVALUERING ved load: så snart et scrape er deployet, ligger etape-
 // resultaterne (SNAP.stageResults) og prishistorikken (SNAP.priceHistory)
 // indbygget. For hver logget beslutning der endnu ikke er evalueret, køres
@@ -1578,7 +784,7 @@ function autoEvaluateLogs() {
     }
     if (!L.realized && PH[N]) {
       let beforeMap = null; for (let M = N - 1; M >= 0; M--) if (PH[M]) { beforeMap = PH[M]; break; }
-      if (beforeMap) { facitCore(L, new Map(Object.entries(PH[N])), beforeMap, true); nFacit++; dirty.add(L); }
+      if (beforeMap) { facitCore(L, new Map(Object.entries(PH[N])), beforeMap, true, window._field); nFacit++; dirty.add(L); }
     }
   }
   if (dirty.size) { setLogs(logs); renderLogs(); }
@@ -1650,7 +856,7 @@ function evalValue() {
   const L = logs[idx];
   if (!beforeSrc) beforeSrc = 'loggens gemte priser';
   const logMatches = !selStage || L.stage === selStage;
-  const fc = facitCore(L, afterByKey, beforeMap, !staleLog && logMatches);
+  const fc = facitCore(L, afterByKey, beforeMap, !staleLog && logMatches, window._field);
   const { summary, teamRows } = fc;
   if (!staleLog && logMatches) { setLogs(logs); renderLogs(); }
   $('valuestatus').textContent = `facit for "${selStage || L.stage || 'seneste'}" · før: ${beforeSrc} · efter: ${afterSrc}${spanNote}${staleLog ? ' · ⚠ Δ=0-advarsel' : ''}${logMatches ? '' : ' · vist men IKKE gemt (ingen log-post for etapen)'}`;

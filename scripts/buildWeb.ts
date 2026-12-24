@@ -8,10 +8,24 @@
 //
 // Re-runs automatically on every Vercel deploy (vercel.json buildCommand), so as
 // you upload new stage results to fixtures/pcs/ the live form refreshes.
+// Bundler også motoren (src/engine → <out>/engine.js, global `Engine`).
 //
-//   npm run build:web
+//   npm run build:web                         → public/data/*.json + public/engine.js
+//   npm run build:web -- --as-of 12 --out DIR → bundt UDEN viden om etape ≥ 12
+//                                               (DIR/data/*.json, DIR/engine.js, DIR/index.html)
+//   (alternativt miljøvariabler BUILD_AS_OF=12 BUILD_OUT=DIR)
+//
+// AS-OF N (no-lookahead, til backtest): fladen ser fixtures som de så ud
+// morgenen før etape N — TdF 2026-etapefiler ≥ N tømmes for results/gc (kun
+// stage-metadata = preview bevares), holdet after-stage-M for M ≥ N fjernes.
+// Dermed følger priceHistory, stageResults, actualGc, det bundtede
+// holdet-snapshot og as-of-datoen (seneste resultatdato) automatisk med.
+// Standard (uden --as-of) er adfærden uændret.
 import { fileURLToPath } from 'node:url';
-import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync, mkdirSync, mkdtempSync, copyFileSync, rmSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { buildSync } from 'esbuild';
 import { form, profileFit, type Result } from '../src/lib/form';
 import { classifyStage, type StageProfile } from '../src/lib/stageProfile';
 import { loadRace } from '../src/lib/raceData';
@@ -20,7 +34,41 @@ import { coeffsFromArtifact } from '../src/lib/forecaster';
 import { EV_BETA, WIN_PROB_GAMMA, WIN_PROB_GAMMA_BY_PROFILE, DNF_RATE_BY_PROFILE } from '../src/lib/evModel';
 
 const f = (rel: string) => fileURLToPath(new URL(`../${rel}`, import.meta.url));
-const PCS = f('fixtures/pcs');
+
+const argv = process.argv.slice(2);
+const argVal = (name: string) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
+const asOfRaw = argVal('--as-of') ?? process.env.BUILD_AS_OF;
+const AS_OF: number | null = asOfRaw != null && asOfRaw !== '' ? Number(asOfRaw) : null;
+if (AS_OF != null && !(Number.isInteger(AS_OF) && AS_OF >= 1)) throw new Error(`--as-of skal være et etapenummer ≥ 1 (fik "${asOfRaw}")`);
+const OUT_ROOT = resolve(argVal('--out') ?? process.env.BUILD_OUT ?? f('public'));
+const DATA = join(OUT_ROOT, 'data');
+
+// Kilde-mapper. As-of → maskeret arbejdskopi (originalerne røres aldrig).
+let PCS = f('fixtures/pcs');
+let HOLDET = f('fixtures/holdet');
+let maskDir: string | null = null;
+if (AS_OF != null) {
+  maskDir = mkdtempSync(join(tmpdir(), `buildweb-asof-${AS_OF}-`));
+  const mPcs = join(maskDir, 'pcs'), mHoldet = join(maskDir, 'holdet');
+  mkdirSync(mPcs); mkdirSync(mHoldet);
+  let masked = 0, dropped = 0;
+  for (const file of readdirSync(PCS)) {
+    const m = file.match(/^tour-de-france-2026-stage-(\d+)\.json$/);
+    if (m && Number(m[1]) >= AS_OF) {
+      const raw = readFileSync(join(PCS, file), 'utf8');
+      let j: any = {}; try { j = JSON.parse(raw); } catch { /* tom fil */ }
+      writeFileSync(join(mPcs, file), JSON.stringify({ race: j.race, stage: j.stage, results: [], note: `masked: as-of E${AS_OF}` }));
+      masked++;
+    } else copyFileSync(join(PCS, file), join(mPcs, file));
+  }
+  for (const file of readdirSync(HOLDET)) {
+    const m = file.match(/^tour-de-france-2026-after-stage-(\d+)\.json$/);
+    if (m && Number(m[1]) >= AS_OF) { dropped++; continue; }
+    copyFileSync(join(HOLDET, file), join(mHoldet, file));
+  }
+  PCS = mPcs; HOLDET = mHoldet;
+  console.log(`as-of E${AS_OF}: ${masked} TdF-etapefiler (≥ E${AS_OF}) tømt for results/gc, ${dropped} holdet-snapshots (after-stage ≥ ${AS_OF}) udeladt → ${OUT_ROOT}`);
+}
 const PROFILES: StageProfile[] = ['sprint', 'punch', 'break', 'mountain', 'itt', 'ttt'];
 
 // discover 2026 races that have a stages file
@@ -37,7 +85,7 @@ const profileIndex = new Map<string, StageProfile>();
 for (const file of readdirSync(PCS)) {
   const m = file.match(/^(.+)-(\d{4})-stages\.json$/);
   if (!m) continue;
-  const rt = JSON.parse(readFileSync(f(`fixtures/pcs/${file}`), 'utf8'));
+  const rt = JSON.parse(readFileSync(join(PCS, file), 'utf8'));
   for (const s of rt.stages ?? []) {
     if (s.stageNo == null) continue;
     profileIndex.set(`${rt.race?.slug ?? m[1]}-${m[2]}-${s.stageNo}`, classifyStage({
@@ -128,6 +176,23 @@ const riders = [...history.entries()].map(([key, results]) => {
   return { key, name: rawNameByKey.get(key)!, form: form(results, asOf), fit, n: results.length, ...(spec ? { spec } : {}) };
 });
 if (specByKey.size) console.log(`specialties: ${specByKey.size} ryttere med PCS-ryttertype-prior (pcs-rider v3).`);
+// KENDT LÆK i as-of-mode (ikke maskeret, så backtesten matcher revisionens
+// reference): rytter-filernes PCS-specialties er karriere-point PÅ HENTE-
+// TIDSPUNKTET. En fil hentet efter etape N's dato kan derfor indeholde point
+// fra etaper ≥ N (TdF 2026-resultatrækkerne i filen springes allerede over).
+if (AS_OF != null) {
+  try {
+    const rt = JSON.parse(readFileSync(join(PCS, 'tour-de-france-2026-stages.json'), 'utf8'));
+    const st = (rt.stages ?? []).find((x: any) => x.stageNo === AS_OF);
+    const [dd, mm] = (st?.date ?? '').split(/[/.]/);
+    const cutoff = dd && mm ? `2026-${mm.padStart(2, '0')}-${dd.padStart(2, '0')}` : null;
+    const late = cutoff ? riderFiles.filter((file) => {
+      const j = JSON.parse(readFileSync(f(`fixtures/riders/${file}`), 'utf8'));
+      return j.rider?.specialties && (j.capturedAt ?? '').slice(0, 10) >= cutoff;
+    }) : [];
+    if (late.length) console.log(`as-of E${AS_OF}: ADVARSEL ${late.length} rytter-fil(er) m. specialties hentet ≥ ${cutoff} (${late.join(', ')}) — karriere-point kan indeholde etaper ≥ E${AS_OF}.`);
+  } catch { /* ingen rute-fil */ }
+}
 
 const coeffs = coeffsFromArtifact(JSON.parse(readFileSync(f('artifacts/value-formula.json'), 'utf8')));
 
@@ -136,7 +201,7 @@ const coeffs = coeffsFromArtifact(JSON.parse(readFileSync(f('artifacts/value-for
 // profile + the transfer horizon (E+1..E+3) from the stage number.
 let route: Array<{ stageNo: number; date: string | null; profile: StageProfile }> | null = null;
 try {
-  const rt = JSON.parse(readFileSync(f('fixtures/pcs/tour-de-france-2026-stages.json'), 'utf8'));
+  const rt = JSON.parse(readFileSync(join(PCS, 'tour-de-france-2026-stages.json'), 'utf8'));
   let merged = 0;
   route = rt.stages
     .filter((s: any) => s.stageNo != null)
@@ -147,7 +212,7 @@ try {
       // hilly_flat ambiguity (break vs sprint needs vertical metres).
       let info: any = {};
       try {
-        info = JSON.parse(readFileSync(f(`fixtures/pcs/tour-de-france-2026-stage-${s.stageNo}.json`), 'utf8')).stage ?? {};
+        info = JSON.parse(readFileSync(join(PCS, `tour-de-france-2026-stage-${s.stageNo}.json`), 'utf8')).stage ?? {};
         if (info.verticalM != null || info.profileScore != null) merged++;
       } catch { /* no per-stage file yet */ }
       const [dd, mm] = (s.date ?? '').split(/[/.]/);
@@ -206,7 +271,7 @@ try {
   const top6 = modelTop(6), top15 = modelTop(15);
   let acceptedLeaderKey: string | null = null, acceptedStage = 0;
   for (const sf of stageFiles) {
-    const j = JSON.parse(readFileSync(f(`fixtures/pcs/${sf![0]}`), 'utf8'));
+    const j = JSON.parse(readFileSync(join(PCS, sf![0]), 'utf8'));
     if (!Array.isArray(j.gc) || !j.gc.length) continue;
     const stageNo = Number(sf![1]);
     const leaderKey = matchKey(j.gc[0].name);
@@ -232,7 +297,7 @@ try {
 // upload/deploy (samme JSON, to veje ind).
 let holdetSnapshotFile: string | null = null;
 try {
-  const hs = readdirSync(f('fixtures/holdet'))
+  const hs = readdirSync(HOLDET)
     .map((x) => x.match(/^tour-de-france-2026-after-stage-(\d+)\.json$/))
     .filter(Boolean)
     .sort((a, b) => Number(a![1]) - Number(b![1]));
@@ -242,11 +307,11 @@ try {
   for (let k = hs.length - 1; k >= 0; k--) {
     const name = hs[k]![0];
     let ok = false;
-    try { const raw = readFileSync(f(`fixtures/holdet/${name}`), 'utf8'); ok = raw.trim().length > 0 && Array.isArray(JSON.parse(raw).items) && JSON.parse(raw).items.length > 0; } catch { ok = false; }
+    try { const raw = readFileSync(join(HOLDET, name), 'utf8'); ok = raw.trim().length > 0 && Array.isArray(JSON.parse(raw).items) && JSON.parse(raw).items.length > 0; } catch { ok = false; }
     if (!ok) { console.log(`holdet-snapshot: ${name} SPRINGES OVER (tom/ugyldig upload) — falder tilbage til ældre.`); continue; }
     holdetSnapshotFile = name;
-    mkdirSync(f('public/data'), { recursive: true });
-    writeFileSync(f('public/data/holdet-snapshot.json'), readFileSync(f(`fixtures/holdet/${name}`)));
+    mkdirSync(DATA, { recursive: true });
+    writeFileSync(join(DATA, 'holdet-snapshot.json'), readFileSync(join(HOLDET, name)));
     console.log(`holdet-snapshot: ${name} bundtet til auto-indlæsning i fladen.`);
     break;
   }
@@ -259,10 +324,10 @@ try {
 // Δ=0 kan ikke opstå ad denne vej).
 const priceHistory: Record<string, Record<string, number>> = {};
 try {
-  for (const file of readdirSync(f('fixtures/holdet'))) {
+  for (const file of readdirSync(HOLDET)) {
     const m = file.match(/^tour-de-france-2026-after-stage-(\d+)\.json$/);
     if (!m) continue;
-    const raw = readFileSync(f(`fixtures/holdet/${file}`), 'utf8');
+    const raw = readFileSync(join(HOLDET, file), 'utf8');
     if (!raw.trim()) continue; // tom upload (fx after-17 0 bytes) → spring over
     let j; try { j = JSON.parse(raw); } catch { continue; }
     const persons = j._embedded?.persons || {};
@@ -283,7 +348,7 @@ try {
   for (const file of readdirSync(PCS)) {
     const m = file.match(/^tour-de-france-2026-stage-(\d+)\.json$/);
     if (!m) continue;
-    const raw = readFileSync(f(`fixtures/pcs/${file}`), 'utf8');
+    const raw = readFileSync(join(PCS, file), 'utf8');
     if (!raw.trim()) continue;
     let j; try { j = JSON.parse(raw); } catch { continue; }
     if (!Array.isArray(j.results) || !j.results.length) continue;
@@ -316,7 +381,17 @@ const out = {
   stageResults,
   riders,
 };
-mkdirSync(f('public/data'), { recursive: true });
-writeFileSync(f('public/data/form-snapshot.json'), JSON.stringify(out, null, 0));
+mkdirSync(DATA, { recursive: true });
+writeFileSync(join(DATA, 'form-snapshot.json'), JSON.stringify(out, null, 0));
 console.log(`form-snapshot: ${riders.length} ryttere fra ${races.join(', ')} (${stages.length} etaper), as-of ${out.generatedAt}.`);
-console.log(`gns. resultater/rytter: ${mean(riders.map((r) => r.n)).toFixed(1)}. → public/data/form-snapshot.json`);
+console.log(`gns. resultater/rytter: ${mean(riders.map((r) => r.n)).toFixed(1)}. → ${join(DATA, 'form-snapshot.json')}`);
+
+// MOTOREN: src/engine (rene TS-moduler) → én IIFE-fil fladen indlæser.
+buildSync({
+  entryPoints: [f('src/engine/index.ts')], bundle: true, format: 'iife', globalName: 'Engine',
+  outfile: join(OUT_ROOT, 'engine.js'), target: 'es2020', charset: 'utf8', legalComments: 'none', logLevel: 'warning',
+  banner: { js: '// GENERERET af `npm run build:web` fra src/engine/ — redigér ikke (filen er gitignoreret).' },
+});
+console.log(`engine: src/engine → ${join(OUT_ROOT, 'engine.js')}`);
+if (OUT_ROOT !== resolve(f('public'))) copyFileSync(f('public/index.html'), join(OUT_ROOT, 'index.html')); // as-of-bundtet kan serveres som side
+if (maskDir) rmSync(maskDir, { recursive: true, force: true });

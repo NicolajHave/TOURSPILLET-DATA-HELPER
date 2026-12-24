@@ -5,3 +5,8 @@ node_modules/
 .DS_Store
 # generated route classification (regenerate with `npm run classify:route`)
 fixtures/route/*.classified.json
+# byggeartefakter fra `npm run build:web` (Vercel bygger dem ved deploy)
+public/engine.js
+public/data/
+# backtest-arbejdsmapper (as-of-bundter)
+artifacts/backtest-work/
